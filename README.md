@@ -1,184 +1,227 @@
-📌 Vinbnb: Hotel Booking & Property Management System
+<div align="center">
 
-COMP3030 – Databases and Database Systems · Final Group Project · Fall 2026
+# Vinbnb
 
-📄 Brief Description
+**A database-first hotel booking and property management system.**
 
-Vinbnb is a MySQL-based information system that small hotel and homestay operators use to manage their properties, rooms, nightly prices and bookings. Guests use it to search for rooms and reserve them online.
+Transactional room inventory · In-database business rules · Change data capture
 
-The problem. Many small lodging businesses still track rooms in spreadsheets or chat messages. That leads to three recurring problems:
+<p>
+  <img src="https://img.shields.io/badge/MySQL-8.4-4479a1?logo=mysql&amp;logoColor=white" alt="MySQL 8.4">
+  <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22">
+  <img src="https://img.shields.io/badge/Express-111111?logo=express&amp;logoColor=white" alt="Express">
+  <img src="https://img.shields.io/badge/Apache_Kafka-231f20?logo=apachekafka&amp;logoColor=white" alt="Apache Kafka">
+  <img src="https://img.shields.io/badge/Debezium-CDC-6bb536" alt="Debezium CDC">
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&amp;logoColor=white" alt="Docker Compose">
+</p>
 
-Double booking: two guests reserve the same room for the same night, especially when they book at the same moment.
-No reliable pricing history: a price change silently rewrites what past guests paid.
-No business insight: owners can't easily see revenue, occupancy or cancellation trends.
+COMP3030 Databases and Database Systems · Final Group Project · Fall 2026
 
-Our approach. The database is the core of the system:
+[Overview](#project-overview) · [Requirements](#requirements) · [Architecture](#system-architecture) · [Database](#database-design) · [Tech stack](#tech-stack) · [Team](#team-members-and-roles) · [Timeline](#project-timeline)
 
-Inventory is stored as one row per physical room per night (room_availability). A stay is bookable only when the same room is free on every night, and a booking locks exactly those rows (SELECT ... FOR UPDATE), so double booking is impossible even under concurrent requests.
-Business rules (booking, cancellation, payment confirmation, hold expiry) are implemented as stored procedures, triggers and scheduled events in MySQL. The web app only calls them.
-Reporting views with GROUP BY and window functions give daily, monthly and annual revenue, occupancy rate, average daily rate (ADR) and cancellation rate.
-Change data capture: triggers write booking and payment events to a transactional outbox, Debezium reads them from the MySQL binary log and publishes them to Kafka, so data and events never get out of step.
-Security is enforced in MySQL through separate least-privilege accounts per role, encrypted personal data and prepared statements.
+</div>
 
-Vinbnb System Architecture
+---
 
-🎯 Functional & Non-functional Requirements
-Actors
-Actor	Description
-Guest	Searches rooms, books, pays (simulated), cancels, reviews completed stays
-Host / Staff	Manages their own properties, room types, rooms, prices and closed dates
-Admin	Manages users and roles, views the audit log and system-wide reports
-Analyst	Read-only access to reporting views
-Functional requirements
+## Project overview
 
-FR1 – Authentication & roles
+Vinbnb helps small hotel and homestay operators manage properties, rooms, nightly prices and bookings, while guests search for rooms and reserve them online.
 
-Register, log in and log out; each user has one role (GUEST, HOST, ADMIN).
-The UI and API show and allow only what the user's role permits; hosts can manage only their own properties.
+The core question: **how can many guests compete for the last room without it being sold twice?**
 
-FR2 – Entities management (CRUD)
+| Problem | Our approach |
+|---|---|
+| **Double booking** when guests book at the same moment | One row per room per night, locked with `SELECT ... FOR UPDATE` |
+| **Lost price history** after a price change | Each booked night keeps its own price snapshot |
+| **No business insight** | Reporting views for revenue, occupancy, ADR and cancellation rate |
+| **Data and events out of step** | Transactional outbox, Debezium CDC and Kafka |
 
-Add, edit, delete and search properties, room types, rooms and amenities.
-Filter (city, price range, capacity, status), sort (price, rating, name) and paginate lists.
-All operations use parameterized SQL / stored procedures.
+---
 
-FR3 – Inventory & pricing
+## Requirements
 
-Automatically generate 365 days of nightly availability when a room is created.
-Set nightly prices for a date range (e.g. weekends, holidays).
-Close a room for chosen dates (maintenance).
+### Actors
 
-FR4 – Booking
+| Actor | Description |
+|---|---|
+| Guest | Searches, books, pays (simulated), cancels and reviews completed stays |
+| Host / Staff | Manages their own properties, rooms, prices and closed dates |
+| Admin | Manages users and roles, views the audit log and system-wide reports |
+| Analyst | Read-only access to reporting views |
 
-Search available stays by city, check-in/check-out dates and number of guests.
-Book a stay: the rooms are held for 15 minutes while payment is pending.
-Confirm payment (simulated payment, no real gateway) → booking becomes CONFIRMED.
-Expired holds are released automatically.
-Cancel a booking (not allowed on or after the check-in day).
+### Functional requirements
 
-FR5 – Reviews
+| ID | Area | What the system does |
+|---|---|---|
+| FR1 | Authentication and roles | Register, log in, log out; each user has one role (GUEST, HOST, ADMIN); hosts manage only their own properties |
+| FR2 | Catalog management | CRUD, search, filter, sort and pagination for properties, room types, rooms and amenities |
+| FR3 | Inventory and pricing | Generate 365 days of availability per room; set nightly prices; close dates for maintenance |
+| FR4 | Booking | Search by city, dates and guests; 15-minute hold; simulated payment; automatic hold expiry; no cancellation from the check-in day |
+| FR5 | Reviews | A guest can review only after their own completed stay |
+| FR6 | Analytics | Daily, monthly and annual revenue, occupancy, ADR, cancellation rate, top properties, dashboard and CSV export |
+| FR7 | Audit | Changes to bookings, payments, prices and user roles are logged with who, when, old and new values |
+| FR8 | Event pipeline | Booking and payment events go to an outbox, are captured by Debezium, published to Kafka and processed once in effect |
 
-A guest can review a property only after their own completed stay.
+### Non-functional requirements
 
-FR6 – Analytics & reporting
+| ID | Quality | How we measure it |
+|---|---|---|
+| NFR1 | **Consistency** | 50 parallel requests for the last room give exactly 1 success |
+| NFR2 | **Security** | Allow/deny test matrix per account; SQL injection tests |
+| NFR3 | **Performance** | `EXPLAIN ANALYZE` and timings before/after tuning on about 700k inventory rows |
+| NFR4 | **Integrity** | Test script for every constraint, foreign key and trigger |
+| NFR5 | **Reproducibility** | Fresh clone, `docker compose up` and numbered SQL scripts |
+| NFR6 | **Usability** | Guest, host and admin flows work in a web browser |
+| NFR7 | **Event reliability** | Rollback leaves no event; replayed events are processed once |
 
-Daily, monthly and annual revenue; occupancy rate; ADR; cancellation rate; top properties.
-Month-over-month growth (LAG), property ranking (RANK), running totals (SUM() OVER), 7-day moving averages.
-Dashboard with charts and CSV export.
+---
 
-FR7 – Audit
+## System architecture
 
-Every change to bookings, payments, prices and user roles is logged automatically (who, when, old value, new value).
+![Vinbnb system architecture](docs/images/architecture.png)
 
-FR8 – Event pipeline (CDC)
+### Event flow
 
-Booking and payment changes write an event to outbox_events in the same transaction.
-Debezium captures committed events from the binary log and publishes them to Kafka.
-A consumer handles each event exactly once in effect (log-only notification), using consumer_inbox to skip duplicates.
-Non-functional requirements
-ID	Requirement	How we measure it
-NFR1	Consistency: no room-night is ever sold twice	Concurrency test: 50 parallel requests for the last room → exactly 1 succeeds
-NFR2	Security: least privilege, encrypted personal data, no SQL injection	Per-account allow/deny test matrix; injection test payloads
-NFR3	Performance: key queries stay fast on realistic data volume	EXPLAIN ANALYZE and timings before/after tuning on about 700k inventory rows
-NFR4	Integrity: invalid data is rejected by the database itself	SQL test script for every constraint, FK and trigger
-NFR5	Reproducibility: anyone can rebuild the system and get the same results	Fresh clone → docker compose up + numbered SQL scripts
-NFR6	Usability: the main flows work in a web browser without training	Demo of guest, host and admin flows
-NFR7	Event reliability: no committed change loses its event, and redelivery has no duplicate effect	Rollback test (no event); replay test (processed once)
-🧱 Planned Core Entities
-#	Entity	Purpose	Key attributes
-1	users	Accounts for all roles	id, full_name, email (unique), password_hash, phone_encrypted, role, status
-2	properties	A hotel / homestay	id, host_id → users, name, city, address, status
-3	amenities	Wi-Fi, pool, parking…	id, name
-4	property_amenities	Property ↔ amenity (M:N)	property_id, amenity_id
-5	room_types	Room category inside a property	id, property_id, name, capacity, base_price
-6	rooms	A physical room	id, room_type_id, property_id, room_number
-7	room_availability	One room on one night	PK (room_id, stay_date), price, status (OPEN / HELD / BOOKED / CLOSED), booking_id
-8	bookings	A reservation	id, user_id, room_type_id, check_in, check_out, night_count (generated), status, total_amount, hold_expires_at
-9	booking_nights	Booked room-nights with the price snapshot	booking_id, room_id, stay_date, price
-10	payments	Payment attempts	id, booking_id, amount, status, paid_at
-11	reviews	Guest reviews	id, booking_id (unique), rating 1–5, comment
-12	audit_logs	Change history (written by triggers)	id, table_name, record_id, action, old_data, new_data, changed_by, changed_at
-13	daily_property_stats	Pre-aggregated reporting table (refreshed by an event)	property_id, stat_date, revenue, nights_sold, occupancy_rate
+| Step | Flow | Why it matters |
+|---|---|---|
+| 1 | Web app calls a stored procedure | Business rules stay inside the database |
+| 2 | Trigger writes to `outbox_events` | The change and its event commit or roll back together |
+| 3 | Debezium reads the binary log | Only committed changes are captured, without polling |
+| 4 | Kafka delivers the event | Follow-up work runs separately from the booking |
+| 5 | Consumer checks `consumer_inbox` | A redelivered event is not processed twice |
 
-Vinbnb Planned Core Entities
+---
 
-Event tables (CDC pipeline)
+## Database design
 
-Table	Purpose	Key attributes
-outbox_events	Events written by triggers, captured by Debezium	event_id, aggregate_type, aggregate_id, aggregate_version (unique together), payload, created_at
-consumer_inbox	Deduplication of processed events	PK (consumer_name, event_id), processed_at
+### How the inventory model works
 
-Key integrity rules
+`room_availability` has the primary key **`(room_id, stay_date)`**: one row is one physical room on one night.
 
-Composite FK rooms(room_type_id, property_id) → room_types(id, property_id): a room can't belong to another property's room type.
-CHECK (check_out > check_in), non-negative amounts, ENUM statuses.
-CHECK: a HELD/BOOKED night must have a booking; an OPEN/CLOSED night must not.
-Bookings and payments use ON DELETE RESTRICT to keep financial history.
+| Room | Stay date | Status | Booking |
+|---|---|---|---|
+| Room A | 2026-12-20 | OPEN | none |
+| Room A | 2026-12-21 | HELD | booking 1 |
+| Room B | 2026-12-20 | OPEN | none |
+| Room B | 2026-12-21 | OPEN | none |
 
-Planned MySQL objects (preliminary)
+For a stay from December 20 to 22, only Room B qualifies, because the **same room** must be open on every night.
 
-Stored procedures: sp_create_booking, sp_confirm_payment, sp_cancel_booking, sp_expire_holds, sp_add_room, sp_set_nightly_price, sp_refresh_daily_stats, plus CRUD procedures
-Triggers: audit triggers on bookings / payments / room_types / users; a booking status-transition check; a review eligibility check; outbox triggers on bookings / payments
-Views: v_property_catalog, v_booking_detail, revenue / occupancy / cancellation report views
-Events: ev_expire_holds (every minute), ev_extend_availability (daily), ev_refresh_daily_stats (nightly)
-Functions: fn_occupancy_rate, fn_is_stay_available
-Indexing & partitioning: composite indexes for search and reports; audit_logs partitioned by month
+### Core entities
 
-The full ERD and DDL will be submitted with the design document (Dec 25).
+| # | Entity | Purpose | Key attributes |
+|---|---|---|---|
+| 1 | `users` | Accounts for all roles | id, full_name, email (unique), password_hash, phone_encrypted, role, status |
+| 2 | `properties` | Hotel or homestay | id, host_id, name, city, address, status |
+| 3 | `amenities` | Wi-Fi, pool, parking | id, name |
+| 4 | `property_amenities` | Property and amenity (M:N) | property_id, amenity_id |
+| 5 | `room_types` | Room category | id, property_id, name, capacity, base_price |
+| 6 | `rooms` | Physical room | id, room_type_id, property_id, room_number |
+| 7 | `room_availability` | One room on one night | room_id, stay_date, price, status, booking_id |
+| 8 | `bookings` | Reservation | id, user_id, room_type_id, check_in, check_out, night_count, status, total_amount, hold_expires_at |
+| 9 | `booking_nights` | Price snapshot per booked night | booking_id, room_id, stay_date, price |
+| 10 | `payments` | Payment attempts | id, booking_id, amount, status, paid_at |
+| 11 | `reviews` | Guest reviews | id, booking_id (unique), rating 1 to 5, comment |
+| 12 | `audit_logs` | Change history | id, table_name, record_id, action, old_data, new_data, changed_by, changed_at |
+| 13 | `daily_property_stats` | Reporting table | property_id, stat_date, revenue, nights_sold, occupancy_rate |
 
-🔧 Tech Stack
-Layer	Technology
-Database	MySQL 8.4 (InnoDB, stored procedures, triggers, events, partitioning, AES_ENCRYPT)
-DB tools	MySQL Workbench, MySQL CLI
-Backend	Node.js 22 + Express, mysql2 (prepared statements)
-Frontend	HTML/CSS/JavaScript (EJS templates) + Chart.js for dashboards
-Auth	bcrypt (password hashing) + JWT/session with role-based access
-Testing	SQL test scripts, Vitest (API), concurrency test script
-Event pipeline	Debezium (MySQL connector) + Apache Kafka
-Performance	EXPLAIN ANALYZE, a large seed-data generator, k6 or a Node load script (optional OLTP simulation)
-DevOps	Docker Compose, GitHub
+![Vinbnb core entities](docs/images/erd_conceptual.png)
 
-Scope
+### Event tables
 
-Core (graded): MySQL 8.4 + Node.js backend + web UI + transactional outbox with Debezium CDC and Kafka, as described above.
-Out of scope: Redis and Elasticsearch. Locking and search are done in MySQL.
+| Table | Purpose | Key attributes |
+|---|---|---|
+| `outbox_events` | Events captured by Debezium | event_id, aggregate_type, aggregate_id, aggregate_version (unique together), payload, created_at |
+| `consumer_inbox` | Deduplication | consumer_name, event_id (primary key), processed_at |
 
-MySQL security plan
+### Integrity rules
 
-MySQL account	Privileges
-vinbnb_admin	Full privileges on the vinbnb schema
-vinbnb_app	EXECUTE on procedures + SELECT on catalog views; no direct UPDATE on bookings / inventory
-vinbnb_analyst	SELECT on reporting views only
-vinbnb_staff	Column-level SELECT on users (no password / phone), CRUD on own catalog via procedures
-vinbnb_cdc	Debezium only: REPLICATION SLAVE, REPLICATION CLIENT, RELOAD, SHOW DATABASES, and SELECT on outbox_events
-👥 Team Members and Roles
-Member	Student ID	Main responsibility
-Vu Tue Anh		Backend core (booking, payment, catalog APIs); requirements, ERD, normalization (3NF), DDL, data dictionary; Debezium + Kafka pipeline
-Nguyen Tan Phuc		Stored procedures, triggers, views, events, functions; reporting queries
-Tran Cao Bao Thy		Security (MySQL accounts and grants, encryption, RBAC, injection tests) and performance (seed data, indexing, partitioning, EXPLAIN before/after)
-Nguyen Thi Quynh Trang		Web UI (guest / host / admin), dashboard, end-to-end testing
+- A room cannot belong to another property's room type (composite foreign key).
+- `check_out` must be after `check_in`; amounts cannot be negative.
+- A `HELD` or `BOOKED` night must have a booking; an `OPEN` or `CLOSED` night must not.
+- Booking and payment history is protected with `ON DELETE RESTRICT`.
 
-Everyone contributes to the report, slides and the final demo, and each member presents their own part in Q&A.
+### MySQL objects (preliminary)
 
-📅 Project Timeline
-Date	Milestone	Planned activities
-Sun, Dec 13	Team registration & topic selection	Finalize topic, requirements and this README
-Dec 14–17	Design	ERD draft, normalization, first DDL; set up the repo and Docker
-Fri, Dec 18	Peer review	Review other teams' proposals; collect feedback on ours
-Dec 19–24	Physical implementation	Deploy schema, seed data, procedures / triggers / views / events, security script, outbox triggers, Debezium + Kafka setup, start the web UI
-Fri, Dec 25	Design document	Submit the final ERD, DDL scripts and task division
-Dec 25–26	Testing & tuning	Constraint / trigger / grant tests, concurrency test, event replay test, EXPLAIN before/after, dashboard
-Sun, Dec 27	Final submission	Report (PDF), slides (PDF), code on GitHub
-Mon, Dec 28	Final presentation	10–15 min demo: CRUD → concurrent booking → outbox event in Kafka → reports → admin and permission checks → performance evidence
-Planned repository structure
-sql/
-  01_schema.sql      -- tables, keys, constraints
-  02_seed.sql        -- sample data
-  03_objects.sql     -- procedures, triggers, views, events, functions
-  04_security.sql    -- accounts, roles, grants, encryption
-  05_perf.sql        -- indexes, partitioning, benchmark queries
-  06_tests.sql       -- constraint, trigger, procedure and grant tests
-web/                 -- Node.js + Express web application
-docker/debezium/     -- Debezium connector config
-docs/                -- ERD, report, slides
-docker-compose.yml
+| Type | Planned objects |
+|---|---|
+| Stored procedures | `sp_create_booking`, `sp_confirm_payment`, `sp_cancel_booking`, `sp_expire_holds`, `sp_add_room`, `sp_set_nightly_price`, `sp_refresh_daily_stats`, CRUD procedures |
+| Triggers | Audit, booking status check, review eligibility, outbox |
+| Views | `v_property_catalog`, `v_booking_detail`, revenue, occupancy and cancellation reports |
+| Events | `ev_expire_holds`, `ev_extend_availability`, `ev_refresh_daily_stats` |
+| Functions | `fn_occupancy_rate`, `fn_is_stay_available` |
+| Tuning | Composite indexes; `audit_logs` partitioned by month |
+
+### Security plan
+
+| MySQL account | Privileges |
+|---|---|
+| `vinbnb_admin` | Full privileges on the `vinbnb` schema |
+| `vinbnb_app` | `EXECUTE` on procedures and `SELECT` on catalog views; no direct update of bookings or inventory |
+| `vinbnb_analyst` | `SELECT` on reporting views only |
+| `vinbnb_staff` | Column-level `SELECT` on users (no password or phone); own catalog through procedures |
+| `vinbnb_cdc` | Debezium only: `REPLICATION SLAVE`, `REPLICATION CLIENT`, `RELOAD`, `SHOW DATABASES`, `SELECT` on `outbox_events` |
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Database | MySQL 8.4 (InnoDB), MySQL Workbench, MySQL CLI |
+| Backend | Node.js 22, Express, `mysql2` prepared statements |
+| Frontend | HTML, CSS, JavaScript, EJS, Chart.js |
+| Authentication | bcrypt, JWT/session, role-based access |
+| Event pipeline | Debezium (MySQL connector), Apache Kafka |
+| Testing | SQL test scripts, Vitest, concurrency test |
+| Performance | `EXPLAIN ANALYZE`, seed-data generator, k6 or Node load script |
+| DevOps | Docker Compose, GitHub |
+
+**Scope:** the MySQL database, Node.js backend, web UI and CDC pipeline are core. Redis and Elasticsearch are out of scope.
+
+---
+
+## Team members and roles
+
+| Member | Student ID | Main responsibility |
+|---|---|---|
+| Vu Tue Anh | | Backend core; requirements, ERD, 3NF, DDL, data dictionary; Debezium and Kafka pipeline |
+| Nguyen Tan Phuc | | Stored procedures, triggers, views, events, functions; reporting queries |
+| Tran Cao Bao Thy | | Security (accounts, grants, encryption, RBAC, injection tests); performance (seed data, indexing, partitioning, `EXPLAIN`) |
+| Nguyen Thi Quynh Trang | | Web UI, dashboard, end-to-end testing |
+
+Everyone contributes to the report, slides and demo, and presents their own part in Q&A.
+
+---
+
+## Project timeline
+
+| Date (2026) | Milestone | Activities |
+|---|---|---|
+| **Sun, Dec 13** | Topic registration | Finalize topic, requirements and README |
+| Dec 14–17 | Design | ERD draft, normalization, first DDL, repository and Docker setup |
+| **Fri, Dec 18** | Peer review | Review other proposals and collect feedback |
+| Dec 19–24 | Implementation | Schema, seed data, MySQL objects, security, outbox, Debezium, Kafka, web UI |
+| **Fri, Dec 25** | Design document | Final ERD, DDL scripts and task division |
+| Dec 25–26 | Testing and tuning | Constraint, grant, concurrency and replay tests; `EXPLAIN` before/after |
+| **Sun, Dec 27** | Final submission | Report, slides and code |
+| **Mon, Dec 28** | Presentation | Demo: CRUD, concurrent booking, Kafka event, reports, permissions, performance |
+
+---
+
+## Planned repository structure
+
+```text
+.
+├── sql/
+│   ├── 01_schema.sql      # tables, keys, constraints
+│   ├── 02_seed.sql        # sample data
+│   ├── 03_objects.sql     # procedures, triggers, views, events, functions
+│   ├── 04_security.sql    # accounts, grants, encryption
+│   ├── 05_perf.sql        # indexes, partitioning, benchmarks
+│   └── 06_tests.sql       # database tests
+├── web/                   # Node.js + Express application
+├── docker/debezium/       # connector config
+├── docs/                  # ERD, report, slides
+└── docker-compose.yml
+```
