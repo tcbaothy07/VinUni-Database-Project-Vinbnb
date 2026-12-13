@@ -136,73 +136,35 @@ For a stay from December 20 to 22, only Room B qualifies, because the **same roo
  
 ### Key design decisions
  
-Each decision below answers a concrete problem. Where it matters, the last column explains why we did not take the simpler route.
+#### Why this design
  
-#### 1. Inventory and booking
+**1. One row per room per night.** A stay is bookable only if the *same* room is free on *every* night. Counting free rooms per date is not enough: "1 room free each night" can mean Room A one night and Room B the next, which no guest can book. Storing each room-night as a row also gives every night its own price and lets a host close single dates for maintenance.
  
-| Decision | Problem it solves | Why not the alternative |
-|---|---|---|
-| **One row per room per night** (`room_availability`, PK `(room_id, stay_date)`) with its own `price` and `status` | A stay is valid only if the *same* room is free on *every* night; each night can have its own price and can be closed for maintenance | Counting free rooms per date says "1 room free each night" even when it is Room A one night and Room B the next, which is not a bookable stay |
-| **365 days of rows generated in advance**, kept up to date by `ev_extend_availability` (daily) and `sp_add_room` (new rooms) | Booking only *updates* rows that already exist, so the transaction knows exactly which rows to lock. Storage stays bounded: rooms × 365 (2,000 rooms ≈ 730,000 rows) | Creating rows at booking time lets two guests insert the same night at the same moment; rows that don't exist yet can't be locked |
-| **`SELECT ... FOR UPDATE` in `(room_id, stay_date)` order**, then `UPDATE ... SET status = 'HELD' WHERE ... AND status = 'OPEN'` and check the number of updated rows | Two guests racing for the last room: the second waits, then sees `HELD` and fails with `ROOM_UNAVAILABLE`. Locking in one fixed order avoids deadlocks | `SERIALIZABLE` locks far more than needed and causes more deadlocks under load |
-| **15-minute `HELD` state**, released by `ev_expire_holds` (every minute) and inside `sp_create_booking` | The room is reserved while the guest pays, but is not blocked forever if they leave | Booking straight to `BOOKED` blocks rooms that are never paid for; no hold lets someone else take the room mid-payment |
+**2. 365 days of rows generated in advance.** Because every sellable room-night already exists, a booking only *updates* rows, so the transaction knows exactly which rows to lock. If rows were created at booking time, two guests could insert the same night at the same moment, and rows that don't exist yet can't be locked. The window is kept up to date by a daily event (`ev_extend_availability`) and by `sp_add_room` for new rooms, and its size stays bounded (rooms × 365).
  
-#### 2. Data integrity
+**3. Row locks instead of `SERIALIZABLE`.** `sp_create_booking` locks the needed rows with `SELECT ... FOR UPDATE` (always in `(room_id, stay_date)` order, which avoids deadlocks), then runs `UPDATE ... WHERE status = 'OPEN'` and checks how many rows changed. A second guest racing for the same room waits, then sees `HELD` and fails cleanly. `SERIALIZABLE` would lock far more than needed and cause more deadlocks.
  
-| Decision | Problem it solves |
+**4. Transactional outbox.** A trigger writes the booking's event to `outbox_events` in the same transaction as the booking change, so both commit or both roll back. If the app saved to MySQL and then sent to Kafka separately, a crash in between could lose the event or announce a booking that never happened.
+ 
+#### Other decisions
+ 
+| Decision | What it solves |
 |---|---|
-| `CHECK ((booking_id IS NULL) = (status IN ('OPEN','CLOSED')))` on `room_availability` | A `HELD`/`BOOKED` night can never be stored without a booking, and a free night can never point at one |
-| Composite FK `rooms(room_type_id, property_id)` → `room_types(id, property_id)` | A room can never belong to another property's room type. `rooms.property_id` is a deliberate redundancy kept only to enforce this |
-| `night_count` as a **generated column** `DATEDIFF(check_out, check_in)` | The night count can never disagree with the dates |
-| `CHECK (check_out > check_in)`, non-negative amounts, `ENUM` statuses | Invalid values are rejected by the database itself, not only by the web app |
-| **Booking status rules** enforced by a `BEFORE UPDATE` trigger (see the state diagram below) | Illegal jumps such as `CANCELLED → CONFIRMED` are rejected whatever code runs the update |
-| `ON DELETE RESTRICT` on bookings and payments | Booking and payment history can never disappear because a user or property was deleted |
-| `reviews.booking_id` is `UNIQUE` + a `BEFORE INSERT` trigger checks the booking is the guest's own `COMPLETED` stay | One review per stay, and only from someone who actually stayed |
+| 15-minute `HELD` state, released by `ev_expire_holds` | The room is reserved while the guest pays, but never blocked forever |
+| `CHECK ((booking_id IS NULL) = (status IN ('OPEN','CLOSED')))` | A held or booked night always has a booking; a free night never does |
+| Composite FK `rooms(room_type_id, property_id)` → `room_types(id, property_id)` | A room can't belong to another property's room type |
+| `night_count` as a generated column | The night count can never disagree with the dates |
+| Booking status rules enforced by a trigger (diagram below) | Illegal changes such as `CANCELLED → CONFIRMED` are rejected |
+| Price snapshot in `booking_nights` | A price change never rewrites what past guests paid (a historical fact, so it doesn't break 3NF) |
+| `ON DELETE RESTRICT` on bookings and payments | Financial history can't be deleted by accident |
+| `audit_logs` written by triggers | Every change is logged, even one made outside the web app |
+| `daily_property_stats` refreshed nightly | Dashboards read a small pre-aggregated table instead of grouping all bookings |
+| Only `audit_logs` is partitioned (by month) | MySQL doesn't allow foreign keys on partitioned tables; `audit_logs` has none |
+| App account can only call procedures, no direct `UPDATE` on bookings or inventory | Even a buggy web app can't bypass the booking rules |
+| Phones encrypted with `AES_ENCRYPT`; passwords hashed with bcrypt | Leaked data doesn't expose phone numbers; password hashes are slow to crack |
+| `consumer_inbox` keyed by `(consumer_name, event_id)` | An event delivered twice is processed once |
  
-#### 3. History, reporting and performance
- 
-| Decision | Problem it solves | Why not the alternative |
-|---|---|---|
-| **Price snapshot** in `booking_nights` | Changing a room's price never rewrites what past guests paid; revenue reports stay correct | Reading the price from `room_availability` would change old bookings. This is a historical fact, not duplicated data, so it does not break 3NF |
-| **`audit_logs` written by triggers** (old/new values, who, when) | Every change is recorded, even one made directly in MySQL Workbench | Logging in the web app misses changes made outside it |
-| **`daily_property_stats`** refreshed nightly by `ev_refresh_daily_stats` | Dashboards read a small pre-aggregated table instead of grouping all bookings each time | A live `GROUP BY` on every page load gets slower as data grows (we measure both) |
-| Composite indexes on the most frequent queries (availability search, booking history, expired-hold scan) | Each frequent query has an index that matches its filter | |
-| **Partition `audit_logs` by month** only | Queries for one month scan one partition, and old months can be dropped quickly | InnoDB partitioned tables cannot have foreign keys, so tables with foreign keys (`bookings`, `room_availability`, `daily_property_stats`) stay unpartitioned |
- 
-#### 4. Security
- 
-| Decision | Problem it solves |
-|---|---|
-| `vinbnb_app` can `EXECUTE` procedures and read catalog views, but has **no direct `UPDATE`** on bookings, payments or inventory | Even with a bug in the web app, bookings and inventory can only change through the validated procedures |
-| `vinbnb_analyst` reads reporting views only | People who only need reports never see passwords or personal data |
-| Phone numbers encrypted with `AES_ENCRYPT` (key kept outside the database) | A leaked table dump does not expose guests' phone numbers |
-| Passwords hashed with **bcrypt**, not `SHA2` | `SHA2` is fast, so stolen hashes are easy to brute-force; bcrypt is deliberately slow |
- 
-#### 5. Event pipeline
- 
-| Decision | Problem it solves | Why not the alternative |
-|---|---|---|
-| **Transactional outbox**: a trigger writes `outbox_events` in the same transaction as the booking or payment change | The change and its event commit or roll back together | If the app saved to MySQL and then sent to Kafka separately, a crash in between would lose the event or announce a change that never happened |
-| Debezium reads the MySQL **binary log** | Only committed changes are captured, in order, without polling the tables | Polling adds load on business tables |
-| `consumer_inbox` with PK `(consumer_name, event_id)` | Kafka may deliver an event twice; the second insert hits the key and is skipped, so the effect happens once | |
-| **No foreign keys** on event tables | Events stay as history even after the booking they describe is deleted | |
- 
-### State diagrams
- 
-**Room-night status** (`room_availability.status`):
- 
-```mermaid
-stateDiagram-v2
-    [*] --> OPEN: window generated
-    OPEN --> HELD: sp_create_booking
-    HELD --> BOOKED: sp_confirm_payment
-    HELD --> OPEN: hold expired / cancelled
-    BOOKED --> OPEN: sp_cancel_booking
-    OPEN --> CLOSED: host closes date
-    CLOSED --> OPEN: host reopens date
-```
- 
-**Booking status** (`bookings.status`, enforced by trigger):
+### Booking status
  
 ```mermaid
 stateDiagram-v2
