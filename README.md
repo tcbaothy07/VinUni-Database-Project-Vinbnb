@@ -177,7 +177,7 @@ For a stay from December 20 to 22, only Room B qualifies, because the **same roo
 | Performance | `EXPLAIN ANALYZE`, seed-data generator, k6 or Node load script |
 | DevOps | Docker Compose, GitHub |
 
-**Scope:** the MySQL database, Node.js backend, web UI and CDC pipeline are core. Redis and Elasticsearch are out of scope.
+**Scope:** the MySQL database, Node.js backend, web UI and CDC pipeline are all part of the core system.
 
 ---
 
@@ -199,8 +199,7 @@ Everyone contributes to the report, slides and demo, and presents their own part
 | Date (2026) | Milestone | Activities |
 |---|---|---|
 | **Sun, Dec 13** | Topic registration | Finalize topic, requirements and README |
-| Dec 14–17 | Design | ERD draft, normalization, first DDL, repository and Docker setup |
-| **Fri, Dec 18** | Peer review | Review other proposals and collect feedback |
+| Dec 14–18 | Design | ERD draft, normalization, first DDL, repository and Docker setup |
 | Dec 19–24 | Implementation | Schema, seed data, MySQL objects, security, outbox, Debezium, Kafka, web UI |
 | **Fri, Dec 25** | Design document | Final ERD, DDL scripts and task division |
 | Dec 25–26 | Testing and tuning | Constraint, grant, concurrency and replay tests; `EXPLAIN` before/after |
