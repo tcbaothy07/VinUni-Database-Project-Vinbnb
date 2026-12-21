@@ -241,8 +241,8 @@ sequenceDiagram
  
 | Member | Student ID | Main responsibility |
 |---|---|---|
-| Vu Tue Anh | V202401619 | Backend core; requirements, ERD, 3NF, DDL, data dictionary; Debezium and Kafka pipeline |
-| Nguyen Tan Phuc | V202502033 | Stored procedures, triggers, views, events, functions; reporting queries |
+| Vu Tue Anh | V202401619 | Backend core; requirements, ERD, 3NF, data dictionary; Debezium and Kafka pipeline |
+| Nguyen Tan Phuc | V202502033 | DDL; stored procedures, triggers, views, events, functions; reporting queries |
 | Tran Cao Bao Thy | V202502523 | Security (accounts, grants, encryption, RBAC, injection tests); performance (seed data, indexing, partitioning, `EXPLAIN`) |
 | Nguyen Thi Quynh Trang | V202502665 | Web UI, dashboard, end-to-end testing |
  
