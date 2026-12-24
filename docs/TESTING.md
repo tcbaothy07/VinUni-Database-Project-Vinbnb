@@ -12,7 +12,7 @@ done
 cd web && npm install && npm test
 ```
 
-Expected: 16, 46 and 43 passed.
+Expected: 20, 46 and 43 passed.
 
 ## What is covered
 

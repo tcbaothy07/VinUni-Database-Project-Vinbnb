@@ -226,7 +226,10 @@ proc: BEGIN
   DECLARE v_done               TINYINT(1) DEFAULT 0;
   DECLARE v_same_request       TINYINT(1);
   DECLARE v_expired_booking_id BIGINT UNSIGNED;
+  DECLARE v_reclaimable        INT DEFAULT 0;
 
+  -- Non-locking scan avoids InnoDB gap/next-key locks on bookings that would
+  -- otherwise deadlock with concurrent INSERT INTO bookings under high load.
   DECLARE cur_expired_holds CURSOR FOR
     SELECT b.id
     FROM bookings b
@@ -236,8 +239,7 @@ proc: BEGIN
       AND b.hold_expires_at <= NOW()
       AND b.check_in  < p_check_out
       AND b.check_out > p_check_in
-    ORDER BY b.id ASC
-    FOR UPDATE SKIP LOCKED;
+    ORDER BY b.id ASC;
 
   DECLARE cur_rooms CURSOR FOR
     SELECT r.id
@@ -346,16 +348,27 @@ proc: BEGIN
       LEAVE reclaim_loop;
     END IF;
 
-    UPDATE room_availability
-    SET status     = 'OPEN',
-        booking_id = NULL
-    WHERE booking_id = v_expired_booking_id
-      AND status     = 'HELD';
+    -- Point-lock only this overdue booking by PK (no gap lock on bookings)
+    SELECT COUNT(*) INTO v_reclaimable
+    FROM bookings b
+    WHERE b.id = v_expired_booking_id
+      AND b.status = 'PENDING_PAYMENT'
+      AND b.hold_expires_at IS NOT NULL
+      AND b.hold_expires_at <= NOW()
+    FOR UPDATE SKIP LOCKED;
 
-    UPDATE bookings
-    SET status = 'EXPIRED'
-    WHERE id     = v_expired_booking_id
-      AND status = 'PENDING_PAYMENT';
+    IF v_reclaimable = 1 THEN
+      UPDATE room_availability
+      SET status     = 'OPEN',
+          booking_id = NULL
+      WHERE booking_id = v_expired_booking_id
+        AND status     = 'HELD';
+
+      UPDATE bookings
+      SET status = 'EXPIRED'
+      WHERE id     = v_expired_booking_id
+        AND status = 'PENDING_PAYMENT';
+    END IF;
   END LOOP;
 
   CLOSE cur_expired_holds;
@@ -635,8 +648,9 @@ CREATE PROCEDURE sp_expire_holds(
   OUT p_expired_count INT
 )
 BEGIN
-  DECLARE v_booking_id BIGINT UNSIGNED;
-  DECLARE v_done       TINYINT(1) DEFAULT 0;
+  DECLARE v_booking_id  BIGINT UNSIGNED;
+  DECLARE v_reclaimable INT DEFAULT 0;
+  DECLARE v_done        TINYINT(1) DEFAULT 0;
 
   DECLARE cur_expired CURSOR FOR
     SELECT b.id
@@ -644,8 +658,7 @@ BEGIN
     WHERE b.status = 'PENDING_PAYMENT'
       AND b.hold_expires_at IS NOT NULL
       AND b.hold_expires_at <= NOW()
-    ORDER BY b.id ASC
-    FOR UPDATE SKIP LOCKED;
+    ORDER BY b.id ASC;
 
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
 
@@ -668,18 +681,28 @@ BEGIN
       LEAVE expire_loop;
     END IF;
 
-    UPDATE room_availability
-    SET status     = 'OPEN',
-        booking_id = NULL
-    WHERE booking_id = v_booking_id
-      AND status     = 'HELD';
+    SELECT COUNT(*) INTO v_reclaimable
+    FROM bookings b
+    WHERE b.id = v_booking_id
+      AND b.status = 'PENDING_PAYMENT'
+      AND b.hold_expires_at IS NOT NULL
+      AND b.hold_expires_at <= NOW()
+    FOR UPDATE SKIP LOCKED;
 
-    UPDATE bookings
-    SET status = 'EXPIRED'
-    WHERE id     = v_booking_id
-      AND status = 'PENDING_PAYMENT';
+    IF v_reclaimable = 1 THEN
+      UPDATE room_availability
+      SET status     = 'OPEN',
+          booking_id = NULL
+      WHERE booking_id = v_booking_id
+        AND status     = 'HELD';
 
-    SET p_expired_count = p_expired_count + 1;
+      UPDATE bookings
+      SET status = 'EXPIRED'
+      WHERE id     = v_booking_id
+        AND status = 'PENDING_PAYMENT';
+
+      SET p_expired_count = p_expired_count + 1;
+    END IF;
   END LOOP;
 
   CLOSE cur_expired;

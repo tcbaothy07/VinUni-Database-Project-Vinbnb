@@ -104,12 +104,14 @@
 \vspace{2mm}
 {\color{rulegray}\hrule height 0.6pt}
 
-\vspace{26mm}
+\vspace{24mm}
+{\small\textsc{\color{accent}Group 12}\par}
+\vspace{2mm}
 {\fontsize{34}{40}\selectfont\bfseries Vinbnb\par}
 \vspace{4mm}
 {\Large\color{muted}Design document: hotel booking and property management database\par}
 
-\vspace{20mm}
+\vspace{18mm}
 \begin{tabular}{@{}p{70mm}l@{}}
 \toprule
 \textbf{Team member} & \textbf{Student ID} \\
@@ -125,7 +127,8 @@ Nguyen Thi Quynh Trang & V202502665 \\
 {\color{rulegray}\hrule height 0.6pt}
 \vspace{4mm}
 {\small\color{muted}
-COMP3030 Databases and Database Systems, Fall 2026\\
+Instructor: Dr. Le Duy Dung\\
+Group 12 --- COMP3030 Databases and Database Systems, Fall 2026\\
 VinUniversity, December 25, 2026\par}
 \end{titlepage}
 \hypersetup{pageanchor=true}
@@ -810,7 +813,7 @@ The full definitions are in Appendix C.
 \end{xltabular}
 \endgroup
 
-The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 11 triggers and 4 scheduled events in \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql}, and by 5 account procedures in \code{sql/\allowbreak{}04\_\allowbreak{}security.\allowbreak{}sql}.
+The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 15 triggers and 4 scheduled events in \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql}, and by 5 account procedures in \code{sql/\allowbreak{}04\_\allowbreak{}security.\allowbreak{}sql}.
 
 \section{Design rationale}
 
@@ -1037,7 +1040,7 @@ Booked nights / payments / reviews & 628 / 240 / 95 \\
   \item \textbf{Triggers.} The seed runs before \code{03\_\allowbreak{}objects.\allowbreak{}sql}, so loading does not fill the audit log and the outbox.
   \item \textbf{Set-based.} Inventory is generated with a recursive CTE and one \code{INSERT ... SELECT}.
   \item \textbf{Privacy.} Names, e-mails and phone numbers are invented. Passwords are bcrypt hashes and phones are encrypted.
-  \item \textbf{Large dataset.} For performance tests (NFR3), the same method will generate about 700,000 inventory rows.
+  \item \textbf{Large dataset.} For performance tests (NFR3), \code{sql/\allowbreak{}05\_\allowbreak{}perf\_\allowbreak{}seed.\allowbreak{}sql} uses the same deterministic method to add 250 properties, 1,500 rooms, about 700,000 inventory rows (455 nights per room), and 20,000 audit rows.
 \end{itemize}
 
 Scripts run in this order: \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \code{02\_\allowbreak{}seed.\allowbreak{}sql}, \code{03\_\allowbreak{}objects.\allowbreak{}sql}, \code{04\_\allowbreak{}security.\allowbreak{}sql}, then the \code{06\_\allowbreak{}tests\_\allowbreak{}*.\allowbreak{}sql} files.
@@ -1071,7 +1074,7 @@ Everyone contributes to the report, slides and demo, and presents their own part
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.725\hsize\raggedright\arraybackslash}X>{\hsize=1.379\hsize\raggedright\arraybackslash}X>{\hsize=0.896\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.711\hsize\raggedright\arraybackslash}X>{\hsize=1.352\hsize\raggedright\arraybackslash}X>{\hsize=0.937\hsize\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Activity} & \textbf{Status on December 24} & \textbf{Next step} \\
 \midrule
@@ -1087,8 +1090,8 @@ Everyone contributes to the report, slides and demo, and presents their own part
 \endlastfoot
 1. Conceptual and logical design & Finished with this document &  \\
 2. Physical implementation & Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished & Web interface \\
-3. Verification and validation & 16 object tests, 46 constraint tests and 43 API tests pass & Grant tests and end-to-end tests in the browser \\
-4. Performance testing & Index and partition checks on the small dataset & Large dataset, before and after comparison \\
+3. Verification and validation & 20 object tests, 46 constraint tests and 43 API tests pass & Grant tests and end-to-end tests in the browser \\
+4. Performance testing & Index and partition checks on the small dataset; \code{05\_\allowbreak{}perf\_\allowbreak{}seed.\allowbreak{}sql} ready & Before and after measurements on the 700k-row dataset \\
 5. Final presentation & Not started & Report, slides and rehearsal \\
 \end{xltabular}
 \endgroup
@@ -1123,7 +1126,7 @@ All scripts were run from an empty MySQL 8.4 server.
 \bottomrule
 \endlastfoot
 \code{01\_\allowbreak{}schema.\allowbreak{}sql} to \code{04\_\allowbreak{}security.\allowbreak{}sql} load without errors & Passed \\
-\code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql}: procedures, triggers, views & 16 of 16 passed \\
+\code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql}: procedures, triggers, views & 20 of 20 passed \\
 \code{06\_\allowbreak{}tests\_\allowbreak{}schema.\allowbreak{}sql}: breaks CHECKs, unique keys and foreign keys on purpose & 46 of 46 passed \\
 \code{web/\allowbreak{}tests}: API, roles, hostile input, reports & 43 of 43 passed, with Redis and without Redis \\
 50 parallel bookings for the last room (NFR1) & 1 success, 49 rejected \\

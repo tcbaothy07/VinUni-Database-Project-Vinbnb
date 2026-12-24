@@ -359,7 +359,7 @@ The full definitions are in Appendix C.
 | `v_report_top_properties` | Ranking by revenue | `RANK()`, `DENSE_RANK()` |
 | `v_audit_summary` | Audit log with the name of the actor | Join |
 
-The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 11 triggers and 4 scheduled events in `sql/03_objects.sql`, and by 5 account procedures in `sql/04_security.sql`.
+The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 15 triggers and 4 scheduled events in `sql/03_objects.sql`, and by 5 account procedures in `sql/04_security.sql`.
 
 # Design rationale
 
@@ -473,7 +473,7 @@ Vinbnb also adds `users.role` and `properties.host_id`, because Anhbnb had no ho
 - **Triggers.** The seed runs before `03_objects.sql`, so loading does not fill the audit log and the outbox.
 - **Set-based.** Inventory is generated with a recursive CTE and one `INSERT ... SELECT`.
 - **Privacy.** Names, e-mails and phone numbers are invented. Passwords are bcrypt hashes and phones are encrypted.
-- **Large dataset.** For performance tests (NFR3), the same method will generate about 700,000 inventory rows.
+- **Large dataset.** For performance tests (NFR3), `sql/05_perf_seed.sql` uses the same deterministic method to add 250 properties, 1,500 rooms, about 700,000 inventory rows (455 nights per room), and 20,000 audit rows.
 
 Scripts run in this order: `01_schema.sql`, `02_seed.sql`, `03_objects.sql`, `04_security.sql`, then the `06_tests_*.sql` files.
 
@@ -492,8 +492,8 @@ Everyone contributes to the report, slides and demo, and presents their own part
 |---|---|---|
 | 1. Conceptual and logical design | Finished with this document | |
 | 2. Physical implementation | Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished | Web interface |
-| 3. Verification and validation | 16 object tests, 46 constraint tests and 43 API tests pass | Grant tests and end-to-end tests in the browser |
-| 4. Performance testing | Index and partition checks on the small dataset | Large dataset, before and after comparison |
+| 3. Verification and validation | 20 object tests, 46 constraint tests and 43 API tests pass | Grant tests and end-to-end tests in the browser |
+| 4. Performance testing | Index and partition checks on the small dataset; `05_perf_seed.sql` ready | Before and after measurements on the 700k-row dataset |
 | 5. Final presentation | Not started | Report, slides and rehearsal |
 
 ::: land
@@ -508,7 +508,7 @@ All scripts were run from an empty MySQL 8.4 server.
 | Check | Result |
 |---|---|
 | `01_schema.sql` to `04_security.sql` load without errors | Passed |
-| `06_tests_part2.sql`: procedures, triggers, views | 16 of 16 passed |
+| `06_tests_part2.sql`: procedures, triggers, views | 20 of 20 passed |
 | `06_tests_schema.sql`: breaks CHECKs, unique keys and foreign keys on purpose | 46 of 46 passed |
 | `web/tests`: API, roles, hostile input, reports | 43 of 43 passed, with Redis and without Redis |
 | 50 parallel bookings for the last room (NFR1) | 1 success, 49 rejected |

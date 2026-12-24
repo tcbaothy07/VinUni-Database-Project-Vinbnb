@@ -155,12 +155,14 @@ COVER = r"""\hypersetup{pageanchor=false}
 \vspace{2mm}
 {\color{rulegray}\hrule height 0.6pt}
 
-\vspace{26mm}
+\vspace{24mm}
+{\small\textsc{\color{accent}Group 12}\par}
+\vspace{2mm}
 {\fontsize{34}{40}\selectfont\bfseries Vinbnb\par}
 \vspace{4mm}
 {\Large\color{muted}Design document: hotel booking and property management database\par}
 
-\vspace{20mm}
+\vspace{18mm}
 \begin{tabular}{@{}p{70mm}l@{}}
 \toprule
 \textbf{Team member} & \textbf{Student ID} \\
@@ -176,7 +178,8 @@ Nguyen Thi Quynh Trang & V202502665 \\
 {\color{rulegray}\hrule height 0.6pt}
 \vspace{4mm}
 {\small\color{muted}
-COMP3030 Databases and Database Systems, Fall 2026\\
+Instructor: Dr. Le Duy Dung\\
+Group 12 --- COMP3030 Databases and Database Systems, Fall 2026\\
 VinUniversity, December 25, 2026\par}
 \end{titlepage}
 \hypersetup{pageanchor=true}
