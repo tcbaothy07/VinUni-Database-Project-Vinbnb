@@ -223,8 +223,11 @@ DELIMITER ;
 -- SECTION 2: MYSQL ACCOUNTS AND GRANTS
 --   '%' lets the accounts connect from other Docker containers.
 --   The three accounts used by people are locked for 1 day after 5 wrong
---   passwords. The app and CDC accounts are not, because a lock there would
---   take the whole website or event pipeline down.
+--   passwords, and their password expires after 90 days. The app and CDC
+--   accounts are not, because a lock there would take the whole website or
+--   event pipeline down.
+--   REQUIRE SSL: MySQL refuses unencrypted connections. vinbnb_cdc does not have
+--   it yet, because the Debezium connector file does not set database.ssl.mode.
 -- =============================================================================
 
 DROP USER IF EXISTS
@@ -232,12 +235,16 @@ DROP USER IF EXISTS
   'vinbnb_staff'@'%', 'vinbnb_cdc'@'%';
 
 CREATE USER 'vinbnb_admin'@'%'   IDENTIFIED BY 'Dev_Admin_2026!'
-  FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
+  REQUIRE SSL
+  PASSWORD EXPIRE INTERVAL 90 DAY FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
 CREATE USER 'vinbnb_analyst'@'%' IDENTIFIED BY 'Dev_Analyst_2026!'
-  FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
+  REQUIRE SSL
+  PASSWORD EXPIRE INTERVAL 90 DAY FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
 CREATE USER 'vinbnb_staff'@'%'   IDENTIFIED BY 'Dev_Staff_2026!'
-  FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
-CREATE USER 'vinbnb_app'@'%'     IDENTIFIED BY 'Dev_App_2026!';
+  REQUIRE SSL
+  PASSWORD EXPIRE INTERVAL 90 DAY FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;
+CREATE USER 'vinbnb_app'@'%'     IDENTIFIED BY 'Dev_App_2026!'
+  REQUIRE SSL;
 CREATE USER 'vinbnb_cdc'@'%'     IDENTIFIED BY 'Dev_Cdc_2026!';
 
 -- -----------------------------------------------------------------------------
