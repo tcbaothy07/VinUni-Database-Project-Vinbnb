@@ -6,8 +6,9 @@
 -- Usage: run after 01_schema.sql, 02_seed.sql and 03_objects.sql:
 --     mysql -u root -p vinbnb < sql/06_tests_schema.sql
 --
--- Every statement below breaks one rule on purpose. A test passes only when
--- MySQL rejects it with the expected error number. All work is rolled back.
+-- Almost every statement below breaks one rule on purpose. A test passes only
+-- when MySQL answers with the expected error number (0 = the statement must be
+-- accepted). All work is rolled back.
 --   1062 duplicate key | 1451 parent row is referenced | 1452 parent not found
 --   3819 CHECK violated
 -- =============================================================================
@@ -122,6 +123,11 @@ BEGIN
     'INSERT INTO outbox_events VALUES (UUID(), ''booking'', 1, 999, ''T'', ''{}'', NOW(3)), (UUID(), ''booking'', 1, 999, ''T'', ''{}'', NOW(3))');
   CALL sp_test_expect('PK consumer_inbox (event processed once)', 1062,
     'INSERT INTO consumer_inbox (consumer_name, event_id) VALUES (''t'', ''e''), (''t'', ''e'')');
+
+  CALL sp_test_expect('uq_bookings_user_idempotency', 1062,
+    'INSERT INTO bookings (booking_code, idempotency_key, user_id, room_type_id, check_in, check_out, total_amount, hold_expires_at) VALUES (''T1'', ''k'', 5, 1, ''2027-01-01'', ''2027-01-02'', 1, NOW()), (''T2'', ''k'', 5, 1, ''2027-01-01'', ''2027-01-02'', 1, NOW())');
+  CALL sp_test_expect('uq_bookings_user_idempotency (another guest may use it)', 0,
+    'INSERT INTO bookings (booking_code, idempotency_key, user_id, room_type_id, check_in, check_out, total_amount, hold_expires_at) VALUES (''T1'', ''k'', 5, 1, ''2027-01-01'', ''2027-01-02'', 1, NOW()), (''T2'', ''k'', 6, 1, ''2027-01-01'', ''2027-01-02'', 1, NOW())');
 
   -- Foreign keys: child without parent ----------------------------------------
   CALL sp_test_expect('fk_properties_host', 1452,

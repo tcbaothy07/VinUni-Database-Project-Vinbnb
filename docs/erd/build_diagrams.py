@@ -389,7 +389,7 @@ def catalog():
 def booking():
     us = Table("users", 56, 24, notes=["uq_users_email (email), case-insensitive", "idx_users_role_status"])
     rt = Table("room_types", 56, 420, only=["id", "property_id"], home="FIGURE 2")
-    bk = Table("bookings", 496, 24, notes=["idx_bookings_user_created", "idx_bookings_status_hold", "idx_bookings_created_status",
+    bk = Table("bookings", 496, 24, notes=["uq_bookings_user_idempotency", "idx_bookings_user_created", "idx_bookings_status_hold", "idx_bookings_created_status",
                                            "idx_bookings_room_type_dates", "chk_bookings_dates: check_out > check_in",
                                            "chk_bookings_pending_hold: hold needs an expiry"])
     pay = Table("payments", 936, 24, notes=["uq_payments_one_settled: paid at most once", "idx_payments_booking_status",
@@ -469,7 +469,7 @@ def state():
 GANTT = [  # activity, task, owner, first day, last day (December 2026)
     ("Activity 1  Conceptual and logical design", [("Topic, requirements, README", "All", 11, 13), ("ERD, 3NF, data dictionary, design document", "Tue Anh", 14, 25)]),
     ("Activity 2  Physical implementation", [("DDL, procedures, triggers, views, events", "Phuc", 19, 22), ("Seed data, accounts and grants", "Bao Thy", 21, 23),
-                                             ("Backend API, outbox, Debezium, Kafka", "Tue Anh", 24, 26), ("Web UI and dashboard", "Quynh Trang", 24, 26)]),
+                                             ("Backend API, Redis, Debezium, Kafka", "Tue Anh", 24, 24), ("Web UI and dashboard", "Quynh Trang", 25, 26)]),
     ("Activity 3  Verification and validation", [("Constraint, procedure and grant tests", "Phuc, Bao Thy, Tue Anh", 21, 26), ("End-to-end and concurrency tests", "Quynh Trang, Tue Anh", 25, 27)]),
     ("Activity 4  Performance testing", [("Large seed, EXPLAIN before and after", "Bao Thy", 25, 26)]),
     ("Activity 5  Final presentation", [("Report, slides, demo rehearsal", "All", 26, 28)]),

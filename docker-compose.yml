@@ -1,0 +1,155 @@
+# Vinbnb: whole system on one machine.
+#   docker compose up -d --build      start everything
+#   docker compose down               stop (data is kept)
+#   docker compose down -v            stop and delete all data
+name: vinbnb
+
+services:
+  # ---------------------------------------------------------------- database
+  mysql:
+    image: mysql:8.4
+    command:
+      - --event-scheduler=ON
+      - --default-time-zone=+07:00        # CURDATE() must be the date in Vietnam
+      - --binlog-format=ROW               # required by Debezium
+      - --binlog-row-image=FULL
+      - --server-id=1
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Dev_Root_2026!}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Runs once, in this order, when the volume is empty
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./sql/03_objects.sql:/docker-entrypoint-initdb.d/03_objects.sql:ro
+      - ./sql/04_security.sql:/docker-entrypoint-initdb.d/04_security.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server used during the first start has no network
+      test: [CMD-SHELL, 'mysql -h127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" -e "SELECT 1 FROM vinbnb.users LIMIT 1" >/dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+
+  # ---------------------------------------------------------------- cache, lock
+  redis:
+    image: redis:7.4.5-bookworm
+    # Nothing in Redis is a source of truth, so nothing is saved to disk
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, volatile-lru]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------------------------------------------------------- event pipeline
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:3.9.1
+    entrypoint: [bash, /init/topics.sh]
+    volumes:
+      - ./docker/kafka:/init:ro
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  connect:
+    image: quay.io/debezium/connect:3.2.4
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: vinbnb-connect
+      CONFIG_STORAGE_TOPIC: vinbnb.connect.configs
+      OFFSET_STORAGE_TOPIC: vinbnb.connect.offsets
+      STATUS_STORAGE_TOPIC: vinbnb.connect.status
+      # The connector file refers to this variable, so it holds no password
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: CDC_DB_PASSWORD
+      CDC_DB_PASSWORD: ${CDC_DB_PASSWORD:-Dev_Cdc_2026!}
+      HEAP_OPTS: -Xms256m -Xmx512m
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://localhost:8083/connectors >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  connect-init:
+    image: quay.io/debezium/connect:3.2.4
+    entrypoint: [bash, /init/register-connector.sh]
+    volumes:
+      - ./docker/debezium:/init:ro
+    depends_on:
+      connect: { condition: service_healthy }
+
+  # ---------------------------------------------------------------- application
+  web:
+    build: ./web
+    init: true
+    command: [node, src/server.js]
+    environment: &app-env
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: vinbnb_app
+      DB_PASSWORD: ${APP_DB_PASSWORD:-Dev_App_2026!}
+      DB_NAME: vinbnb
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-please-32chars}
+      PHONE_ENCRYPTION_KEY: ${PHONE_ENCRYPTION_KEY:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    build: ./web
+    init: true
+    command: [node, src/worker.js]
+    environment: *app-env
+    restart: on-failure
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      connect-init: { condition: service_completed_successfully }
+
+volumes:
+  mysql_data:
+  kafka_data:

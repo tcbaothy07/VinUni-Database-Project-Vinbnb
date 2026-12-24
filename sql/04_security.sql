@@ -270,6 +270,12 @@ GRANT EXECUTE ON PROCEDURE vinbnb.sp_set_property_amenity   TO 'vinbnb_app'@'%';
 GRANT EXECUTE ON PROCEDURE vinbnb.sp_add_room               TO 'vinbnb_app'@'%';
 GRANT EXECUTE ON PROCEDURE vinbnb.sp_set_nightly_price      TO 'vinbnb_app'@'%';
 GRANT EXECUTE ON PROCEDURE vinbnb.sp_set_room_closed        TO 'vinbnb_app'@'%';
+GRANT EXECUTE ON PROCEDURE vinbnb.sp_delete_room_type       TO 'vinbnb_app'@'%';
+GRANT EXECUTE ON PROCEDURE vinbnb.sp_update_room            TO 'vinbnb_app'@'%';
+GRANT EXECUTE ON PROCEDURE vinbnb.sp_delete_room            TO 'vinbnb_app'@'%';
+-- Admin actions on the shared amenity list
+GRANT EXECUTE ON PROCEDURE vinbnb.sp_upsert_amenity         TO 'vinbnb_app'@'%';
+GRANT EXECUTE ON PROCEDURE vinbnb.sp_delete_amenity         TO 'vinbnb_app'@'%';
 -- Read-only: catalog, booking pages, host calendar
 GRANT SELECT ON vinbnb.v_property_catalog TO 'vinbnb_app'@'%';
 GRANT SELECT ON vinbnb.v_booking_detail   TO 'vinbnb_app'@'%';

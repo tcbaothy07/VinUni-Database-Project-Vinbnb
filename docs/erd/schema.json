@@ -260,6 +260,14 @@
      "generated": null
     },
     {
+     "name": "idempotency_key",
+     "type": "varchar(64)",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
      "name": "user_id",
      "type": "bigint unsigned",
      "extra": "",
@@ -422,6 +430,13 @@
      "columns": [
       "booking_code"
      ]
+    },
+    "uq_bookings_user_idempotency": {
+     "unique": true,
+     "columns": [
+      "user_id",
+      "idempotency_key"
+     ]
     }
    },
    "foreign_keys": {
@@ -451,11 +466,11 @@
    "checks": [
     {
      "name": "chk_bookings_cancelled_at",
-     "clause": "((`status` <> _utf8mb4\\'CANCELLED\\') or (`cancelled_at` is not null))"
+     "clause": "((`status` <> _latin1\\'CANCELLED\\') or (`cancelled_at` is not null))"
     },
     {
      "name": "chk_bookings_confirmed_at",
-     "clause": "((`status` not in (_utf8mb4\\'CONFIRMED\\',_utf8mb4\\'COMPLETED\\')) or (`confirmed_at` is not null))"
+     "clause": "((`status` not in (_latin1\\'CONFIRMED\\',_latin1\\'COMPLETED\\')) or (`confirmed_at` is not null))"
     },
     {
      "name": "chk_bookings_dates",
@@ -467,7 +482,7 @@
     },
     {
      "name": "chk_bookings_pending_hold",
-     "clause": "((`status` <> _utf8mb4\\'PENDING_PAYMENT\\') or (`hold_expires_at` is not null))"
+     "clause": "((`status` <> _latin1\\'PENDING_PAYMENT\\') or (`hold_expires_at` is not null))"
     },
     {
      "name": "chk_bookings_total_amount",
@@ -851,7 +866,7 @@
     },
     {
      "name": "chk_payments_paid_at",
-     "clause": "((`status` not in (_utf8mb4\\'SUCCEEDED\\',_utf8mb4\\'REFUNDED\\')) or (`paid_at` is not null))"
+     "clause": "((`status` not in (_latin1\\'SUCCEEDED\\',_latin1\\'REFUNDED\\')) or (`paid_at` is not null))"
     }
    ]
   },
@@ -1212,7 +1227,7 @@
    "checks": [
     {
      "name": "chk_room_avail_booking_status",
-     "clause": "(((`status` in (_utf8mb4\\'OPEN\\',_utf8mb4\\'CLOSED\\')) and (`booking_id` is null)) or ((`status` in (_utf8mb4\\'HELD\\',_utf8mb4\\'BOOKED\\')) and (`booking_id` is not null)))"
+     "clause": "(((`status` in (_latin1\\'OPEN\\',_latin1\\'CLOSED\\')) and (`booking_id` is null)) or ((`status` in (_latin1\\'HELD\\',_latin1\\'BOOKED\\')) and (`booking_id` is not null)))"
     },
     {
      "name": "chk_room_avail_price",

@@ -158,6 +158,9 @@ CREATE TABLE rooms (
 CREATE TABLE bookings (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   booking_code        VARCHAR(32)     NOT NULL,
+  -- Sent by the client. A repeated request with the same key returns the first
+  -- booking. NULL for bookings that did not come from the web app.
+  idempotency_key     VARCHAR(64)     CHARACTER SET ascii COLLATE ascii_bin NULL,
   user_id             BIGINT UNSIGNED NOT NULL,
   room_type_id        BIGINT UNSIGNED NOT NULL,
   check_in            DATE            NOT NULL,
@@ -176,6 +179,7 @@ CREATE TABLE bookings (
   updated_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_bookings_code (booking_code),
+  UNIQUE KEY uq_bookings_user_idempotency (user_id, idempotency_key),
   KEY idx_bookings_user_created (user_id, created_at),
   KEY idx_bookings_status_hold (status, hold_expires_at),
   KEY idx_bookings_room_type_dates (room_type_id, check_in, check_out, status),
@@ -372,7 +376,8 @@ CREATE TABLE daily_property_stats (
 --       aggregate_id   -> table.field.event.key (keeps order per aggregate)
 --       event_type     -> table.fields.additional.placement (header)
 --       payload        -> table.field.event.payload
---       created_at     -> table.field.event.timestamp
+--       created_at     -> not mapped: DATETIME has no time zone, so Kafka uses
+--                         the commit time from the binary log instead
 -- -----------------------------------------------------------------------------
 CREATE TABLE outbox_events (
   event_id          CHAR(36)        NOT NULL,

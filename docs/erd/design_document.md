@@ -9,7 +9,7 @@ This document covers the database design and the project plan. It matches the sc
 | Item | Value |
 |---|---|
 | Database | MySQL 8.4, InnoDB, `utf8mb4` |
-| Size of the design | 15 tables, 107 columns, 14 foreign keys, 17 CHECK constraints, 10 views |
+| Size of the design | 15 tables, 108 columns, 14 foreign keys, 17 CHECK constraints, 10 views |
 | Repository | <https://github.com/tcbaothy07/VinUni-Database-Project-Vinbnb> |
 | Schema script | `sql/01_schema.sql` (reproduced in Appendix B) |
 
@@ -31,7 +31,7 @@ This document covers the database design and the project plan. It matches the sc
 | FR1 | Authentication and roles | Register, log in, log out. Each user has one role: GUEST, HOST or ADMIN. Hosts manage only their own properties. | `users`, `properties` |
 | FR2 | Catalog management | Create, read, update, delete, search, filter, sort and paginate properties, room types, rooms and amenities | `properties`, `room_types`, `rooms`, `amenities`, `property_amenities` |
 | FR3 | Inventory and pricing | Generate 365 days of availability per room, set nightly prices, close dates for maintenance | `room_availability` |
-| FR4 | Booking | Search by city, dates and guests; 15-minute hold; simulated payment; automatic expiry; no cancellation from the check-in day | `bookings`, `booking_nights`, `room_availability`, `payments` |
+| FR4 | Booking | Search by city, dates and guests; 15-minute hold; simulated payment; automatic expiry; a repeated click never books twice; no cancellation from the check-in day | `bookings`, `booking_nights`, `room_availability`, `payments` |
 | FR5 | Reviews | A guest can review only their own completed stay, once | `reviews` |
 | FR6 | Analytics | Daily, monthly and annual revenue, occupancy, average daily rate (ADR), cancellation rate, top properties | `daily_property_stats`, 7 reporting views |
 | FR7 | Audit | Changes to bookings, payments, prices and user roles are logged with who, when, old and new values | `audit_logs` |
@@ -69,7 +69,7 @@ This document covers the database design and the project plan. It matches the sc
 | `room_types` | One category of room inside a property, with capacity and base price | `id`; (`property_id`, `name`) |
 | `rooms` | One physical room with a door number | `id`; (`property_id`, `room_number`) |
 | `room_availability` | One physical room on one night: its price and whether it can be sold | (`room_id`, `stay_date`) |
-| `bookings` | One reservation by one guest for one room type and one date range | `id`; `booking_code` |
+| `bookings` | One reservation by one guest for one room type and one date range | `id`; `booking_code`; (`user_id`, `idempotency_key`) when present |
 | `booking_nights` | One night of a booking: which room, and the price agreed at that time | (`booking_id`, `stay_date`) |
 | `payments` | One payment attempt, successful or not | `id`; `transaction_ref` when present |
 | `reviews` | The review of one completed booking | `id`; `booking_id` |
@@ -165,6 +165,7 @@ Rules are enforced at the lowest level that can express them. A CHECK or a key c
 | Check-out is after check-in | `chk_bookings_dates` | CHECK |
 | A pending booking always has an expiry time, so no room is held forever | `chk_bookings_pending_hold` | CHECK |
 | A booking is paid at most once, but may fail many times | `uq_payments_one_settled` | Unique index |
+| One request creates at most one booking, even when it is sent twice | `uq_bookings_user_idempotency`, and a lock on the guest's `users` row in `sp_create_booking` | Unique index and transaction |
 | A settled payment has a payment time | `chk_payments_paid_at` | CHECK |
 | A room cannot use another property's room type | Composite foreign key | Foreign key |
 | A stay has at most one review, rated 1 to 5 | `uq_reviews_booking`, `chk_reviews_rating` | Key and CHECK |
@@ -188,7 +189,17 @@ Example: a guest wants December 20 to 22, which is two nights.
 3. If the number of changed rows differs from the number of nights, everything is rolled back.
 4. A second guest waits for the lock, then finds no open room and receives `ROOM_UNAVAILABLE`.
 
-We tested this design with 50 clients booking the last room at the same time: 1 succeeded, 49 received `ROOM_UNAVAILABLE`, and there were no deadlocks.
+We tested this design with 50 guests booking the last room at the same time through the web API: 1 succeeded and 49 received `ROOM_UNAVAILABLE`. The result is the same with and without Redis.
+
+## How a repeated request is handled
+
+A guest may click "Book" twice, or the browser may repeat a request after a network error. The web application sends an `idempotency_key`, a random text created once for each booking attempt.
+
+1. `sp_create_booking` first locks the guest's row in `users`, so two requests of the same guest run one after the other.
+2. If a booking with this key exists and has the same room type, dates and number of guests, the procedure returns that booking and creates nothing.
+3. If the details are different, it answers `IDEMPOTENCY_KEY_REUSED`.
+
+The unique index alone is not enough. For the last room, the second request would find no open room and answer `ROOM_UNAVAILABLE`, although the first request had succeeded. The lock and the check before the room search prevent this. The key belongs to one guest, so two guests can use the same text. It is NULL for bookings created by SQL scripts.
 
 # Normalization to Third Normal Form
 
@@ -241,7 +252,7 @@ For each table we list the non-trivial functional dependencies. "Other columns" 
 | `room_types` | id → other columns; (property_id, name) → other columns | Every determinant is a candidate key |
 | `rooms` | id → other columns; (property_id, room_number) → other columns; room_type_id → property_id | See the note below |
 | `room_availability` | (room_id, stay_date) → price, status, booking_id, updated_at | Full dependency on the key; see the redundancy table for `status` |
-| `bookings` | id → other columns; booking_code → other columns; (check_in, check_out) → night_count | 3NF for all stored facts; `night_count` is a generated column |
+| `bookings` | id → other columns; booking_code → other columns; (user_id, idempotency_key) → other columns when not NULL; (check_in, check_out) → night_count | 3NF for all stored facts; `night_count` is a generated column |
 | `booking_nights` | (booking_id, stay_date) → room_id, price | Full dependency on the key |
 | `payments` | id → other columns; transaction_ref → other columns when not NULL | Every determinant is a candidate key |
 | `reviews` | id → other columns; booking_id → other columns | Every determinant is a candidate key |
@@ -348,7 +359,7 @@ The full definitions are in Appendix C.
 | `v_report_top_properties` | Ranking by revenue | `RANK()`, `DENSE_RANK()` |
 | `v_audit_summary` | Audit log with the name of the actor | Join |
 
-The schema is supported by 16 booking, catalog and reporting procedures, 2 functions, 11 triggers and 4 scheduled events in `sql/03_objects.sql`, and by 5 account procedures in `sql/04_security.sql`.
+The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 11 triggers and 4 scheduled events in `sql/03_objects.sql`, and by 5 account procedures in `sql/04_security.sql`.
 
 # Design rationale
 
@@ -361,6 +372,8 @@ The schema is supported by 16 booking, catalog and reporting procedures, 2 funct
 | 15-minute `HELD` state | Block the room only after payment | Two guests would otherwise pay for the same room. |
 | Rules in keys and CHECKs first, then triggers and procedures | Rules only in the web application | The rules also hold for scripts and direct SQL. |
 | `RESTRICT` on bookings, nights and payments | `CASCADE` everywhere | Financial history cannot disappear by accident. Accounts and properties have a status for "no longer active". |
+| Idempotency key stored in `bookings` | A separate table of keys, or a key in Redis | The key and the booking commit together. A key in Redis could be lost, or remain after a rollback. |
+| Redis only for speed (cache, queue, rate limit) | Redis lock as the protection against double booking | A Redis lock can expire or disappear. The rules in MySQL hold without it. |
 | Transactional outbox | Save to MySQL, then send to Kafka | A crash between the two steps would lose the event or announce a booking that was rolled back. |
 | Audit log written by triggers | Logging in the web application | Changes made outside the application are also recorded. |
 
@@ -375,9 +388,23 @@ A trigger on `bookings` and `payments` inserts one row into `outbox_events` in t
 | `aggregate_id` | `table.field.event.key` | Message key, so events of one booking stay in order |
 | `event_type`, `aggregate_version` | `table.fields.additional.placement` | Headers |
 | `payload` | `table.field.event.payload` | Message body |
-| `created_at` | `table.field.event.timestamp` | Message time |
+| `created_at` | Not mapped | `DATETIME` has no time zone, so Kafka uses the commit time from the binary log |
 
 We checked the mapping with MySQL 8.4, Debezium 3.2 and Kafka 3.9, using the `vinbnb_cdc` account. One booking followed by one payment produced `BookingCreated` (version 1) and `BookingConfirmed` (version 2) in order on the booking topic, and `PaymentSucceeded` on the payment topic.
+
+Two consumers read the topics. One clears the cached search results, the other stands in for an e-mail service. Each writes the event id to `consumer_inbox`, so a redelivered event is skipped. A message that cannot be read goes to the topic `vinbnb.events.dlq`.
+
+## Role of Redis
+
+Redis holds copies and counters, never the only copy of a fact.
+
+| Use | When Redis is down |
+|---|---|
+| Cache of catalog pages (5 minutes) and search results (30 seconds) | Pages read MySQL directly |
+| Queue in front of `sp_create_booking`, one per room type, so that a crowd does not occupy all database connections | Requests go straight to MySQL, where the row locks decide |
+| Counters for rate limits, for example on log-in | Each web process counts by itself |
+
+The queue does not make booking faster: in our test 50 simultaneous requests took 0.3 to 0.8 seconds with it and 0.1 to 0.3 seconds without it. Its purpose is to keep connections free for other pages.
 
 # How the design evolved
 
@@ -392,6 +419,7 @@ The tables and the inventory model of the proposal are unchanged. While preparin
 | New checks on `bookings`: expiry, confirmation and cancellation times must match the status | A pending booking without an expiry time would hold its room forever |
 | New check `chk_payments_paid_at` | A successful payment could have no payment time |
 | `audit_logs` uses `RANGE COLUMNS` | Date filters read all 19 partitions |
+| New column `bookings.idempotency_key` with the unique index `uq_bookings_user_idempotency` | A double click could create two bookings |
 | Removed `room_types.currency` | Reports add amounts together, so a second currency would give wrong totals |
 | Removed two redundant indexes, named one index that MySQL had created itself | Extra work on every write |
 | Added columns: `booking_code`, `guest_count`, `confirmed_at`, `cancelled_at`, `cancellation_reason`, `event_version`, `payment_method`, `transaction_ref`, `total_rooms`, `cancelled_bookings`, `amenities.code`, `amenities.icon`, `event_type` | Needed by the procedures, reports and events, but not listed in the proposal |
@@ -407,7 +435,7 @@ The inventory and outbox ideas come from Anhbnb, an earlier PostgreSQL project b
 | `carts`, `cart_items` | Dropped | A guest books one room type directly; the 15-minute hold does the job of a cart |
 | `booking_rooms` | Dropped | The room is already stored for each night in `booking_nights` |
 | `property_images` | Dropped | Not needed for the course requirements |
-| `notification_jobs`, `consumer_failures` | Dropped | No e-mail delivery; failed events can stay in Kafka |
+| `notification_jobs`, `consumer_failures` | Dropped | No e-mail delivery; failed events go to a Kafka topic |
 | `catalog_versions`, `catalog_reference_versions`, `search_projection_state`, `search_projection_progress`, `search_rebuild_runs` | Dropped | They served an Elasticsearch index that Vinbnb does not use |
 
 Vinbnb also adds `users.role` and `properties.host_id`, because Anhbnb had no hosts. A booking now covers one room, so `room_quantity` was removed.
@@ -453,7 +481,7 @@ Scripts run in this order: `01_schema.sql`, `02_seed.sql`, `03_objects.sql`, `04
 
 | Member | Student ID | Responsibility | Deliverables |
 |---|---|---|---|
-| Vu Hoang Tue Anh | V202401619 | Requirements, ERD, normalization, data dictionary; backend core; Debezium and Kafka | This document, `06_tests_schema.sql`, backend API, event pipeline |
+| Vu Hoang Tue Anh | V202401619 | Requirements, ERD, normalization, data dictionary; backend core; Redis, Debezium and Kafka | This document, `06_tests_schema.sql`, backend API, event pipeline |
 | Nguyen Tan Phuc | V202502033 | DDL, procedures, triggers, views, events, functions, reporting queries | `01_schema.sql`, `03_objects.sql`, `03_reporting_queries.sql`, `06_tests_part2.sql` |
 | Tran Cao Bao Thy | V202502523 | Seed data, security, performance | `02_seed.sql`, `04_security.sql`, `05_perf.sql` |
 | Nguyen Thi Quynh Trang | V202502665 | Web interface, dashboard, end-to-end testing | Web application, test report |
@@ -463,8 +491,8 @@ Everyone contributes to the report, slides and demo, and presents their own part
 | Activity | Status on December 24 | Next step |
 |---|---|---|
 | 1. Conceptual and logical design | Finished with this document | |
-| 2. Physical implementation | Schema, seed, procedures, triggers, views and accounts are finished | Backend, event pipeline and web interface |
-| 3. Verification and validation | 14 object tests and 44 constraint tests pass | Grant tests and end-to-end tests |
+| 2. Physical implementation | Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished | Web interface |
+| 3. Verification and validation | 16 object tests, 46 constraint tests and 42 API tests pass | Grant tests and end-to-end tests in the browser |
 | 4. Performance testing | Index and partition checks on the small dataset | Large dataset, before and after comparison |
 | 5. Final presentation | Not started | Report, slides and rehearsal |
 
@@ -480,11 +508,14 @@ All scripts were run from an empty MySQL 8.4 server.
 | Check | Result |
 |---|---|
 | `01_schema.sql` to `04_security.sql` load without errors | Passed |
-| `06_tests_part2.sql`: procedures, triggers, views | 14 of 14 passed |
-| `06_tests_schema.sql`: breaks CHECKs, unique keys and foreign keys on purpose | 44 of 44 passed |
-| 50 parallel bookings for the last room (NFR1) | 1 success, 49 rejected, 0 deadlocks |
+| `06_tests_part2.sql`: procedures, triggers, views | 16 of 16 passed |
+| `06_tests_schema.sql`: breaks CHECKs, unique keys and foreign keys on purpose | 46 of 46 passed |
+| `web/tests`: API, roles, hostile input, reports | 42 of 42 passed, with Redis and without Redis |
+| 50 parallel bookings for the last room (NFR1) | 1 success, 49 rejected |
+| 10 parallel requests with one idempotency key | 1 booking, returned 10 times |
 | Partition pruning for one month of audit data | 1 of 19 partitions read |
-| Outbox to Kafka through Debezium | 3 of 3 events delivered, in order |
+| Booking made while Debezium was stopped | Events delivered after the restart |
+| 35 events delivered a second time (NFR7) | 35 skipped, none processed twice |
 
 # Appendix A. Data dictionary {.appendix}
 
