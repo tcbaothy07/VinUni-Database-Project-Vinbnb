@@ -6,6 +6,9 @@
 --   Creates the `vinbnb` schema with 13 core 3NF entities + 2 CDC event tables
 --   (`outbox_events`, `consumer_inbox`), integrity constraints, composite FKs,
 --   generated columns, and monthly range partitioning on `audit_logs`.
+-- Design document: docs/erd/Vinbnb_Design_Document.pdf (rationale per table).
+-- ON UPDATE is left at the InnoDB default (NO ACTION = RESTRICT) on every
+-- foreign key, because surrogate primary keys are never updated.
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS vinbnb
@@ -104,6 +107,9 @@ CREATE TABLE property_amenities (
 
 -- -----------------------------------------------------------------------------
 -- 5. room_types — Room categories inside a property
+--    All money columns in this schema are VND; there is no currency column.
+--    uq_room_types_id_property looks redundant next to the PK, but it is the
+--    parent key that the composite FK in `rooms` needs.
 -- -----------------------------------------------------------------------------
 CREATE TABLE room_types (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -112,13 +118,11 @@ CREATE TABLE room_types (
   description TEXT            NULL,
   capacity    INT UNSIGNED    NOT NULL,
   base_price  DECIMAL(15, 2)  NOT NULL,
-  currency    CHAR(3)         NOT NULL DEFAULT 'VND',
   created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_room_types_id_property (id, property_id),
   UNIQUE KEY uq_room_types_property_name (property_id, name),
-  KEY idx_room_types_property (property_id),
   KEY idx_room_types_price_cap (base_price, capacity),
   CONSTRAINT chk_room_types_capacity CHECK (capacity > 0),
   CONSTRAINT chk_room_types_base_price CHECK (base_price >= 0),
@@ -140,7 +144,7 @@ CREATE TABLE rooms (
   updated_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_rooms_property_number (property_id, room_number),
-  KEY idx_rooms_room_type (room_type_id),
+  KEY idx_rooms_type_property (room_type_id, property_id),
   CONSTRAINT fk_rooms_room_type_property
     FOREIGN KEY (room_type_id, property_id)
     REFERENCES room_types (id, property_id)
@@ -179,6 +183,16 @@ CREATE TABLE bookings (
   CONSTRAINT chk_bookings_dates CHECK (check_out > check_in),
   CONSTRAINT chk_bookings_guest_count CHECK (guest_count > 0),
   CONSTRAINT chk_bookings_total_amount CHECK (total_amount >= 0),
+  -- A pending booking without an expiry time would hold its room forever
+  CONSTRAINT chk_bookings_pending_hold CHECK (
+    status <> 'PENDING_PAYMENT' OR hold_expires_at IS NOT NULL
+  ),
+  CONSTRAINT chk_bookings_confirmed_at CHECK (
+    status NOT IN ('CONFIRMED', 'COMPLETED') OR confirmed_at IS NOT NULL
+  ),
+  CONSTRAINT chk_bookings_cancelled_at CHECK (
+    status <> 'CANCELLED' OR cancelled_at IS NOT NULL
+  ),
   CONSTRAINT fk_bookings_user
     FOREIGN KEY (user_id) REFERENCES users (id)
     ON DELETE RESTRICT,
@@ -216,13 +230,17 @@ CREATE TABLE room_availability (
 
 -- -----------------------------------------------------------------------------
 -- 9. booking_nights — Immutable price snapshot per booked physical room-night
+--    PK (booking_id, stay_date): a booking occupies exactly one room per night.
+--    The same (room_id, stay_date) may appear again under another booking after
+--    a cancellation, so double booking is prevented in room_availability.
 -- -----------------------------------------------------------------------------
 CREATE TABLE booking_nights (
   booking_id BIGINT UNSIGNED NOT NULL,
   room_id    BIGINT UNSIGNED NOT NULL,
   stay_date  DATE            NOT NULL,
   price      DECIMAL(15, 2)  NOT NULL,
-  PRIMARY KEY (booking_id, room_id, stay_date),
+  PRIMARY KEY (booking_id, stay_date),
+  KEY idx_booking_nights_room_date (room_id, stay_date),
   KEY idx_booking_nights_stay_date (stay_date, room_id),
   CONSTRAINT chk_booking_nights_price CHECK (price >= 0),
   CONSTRAINT fk_bn_booking
@@ -235,6 +253,9 @@ CREATE TABLE booking_nights (
 
 -- -----------------------------------------------------------------------------
 -- 10. payments — Simulated payment attempts per booking
+--     uq_payments_one_settled is the MySQL form of a partial unique index: the
+--     key is NULL for PENDING/FAILED rows, and NULLs never collide. A booking
+--     can fail many times but can be paid only once.
 -- -----------------------------------------------------------------------------
 CREATE TABLE payments (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -249,9 +270,15 @@ CREATE TABLE payments (
   updated_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_payments_tx_ref (transaction_ref),
+  UNIQUE KEY uq_payments_one_settled (
+    (CASE WHEN status IN ('SUCCEEDED', 'REFUNDED') THEN booking_id END)
+  ),
   KEY idx_payments_booking_status (booking_id, status),
   KEY idx_payments_paid_at (paid_at),
   CONSTRAINT chk_payments_amount CHECK (amount >= 0),
+  CONSTRAINT chk_payments_paid_at CHECK (
+    status NOT IN ('SUCCEEDED', 'REFUNDED') OR paid_at IS NOT NULL
+  ),
   CONSTRAINT fk_payments_booking
     FOREIGN KEY (booking_id) REFERENCES bookings (id)
     ON DELETE RESTRICT
@@ -278,6 +305,8 @@ CREATE TABLE reviews (
 -- -----------------------------------------------------------------------------
 -- 12. audit_logs — Trigger-written change log (partitioned by month)
 --     No foreign keys (MySQL forbids FKs on partitioned tables).
+--     RANGE COLUMNS on the raw column lets the optimizer prune partitions;
+--     an expression such as YEAR(x)*100+MONTH(x) does not prune range filters.
 -- -----------------------------------------------------------------------------
 CREATE TABLE audit_logs (
   id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -292,26 +321,26 @@ CREATE TABLE audit_logs (
   KEY idx_audit_table_record (table_name, record_id, changed_at),
   KEY idx_audit_changed_by (changed_by, changed_at)
 ) ENGINE=InnoDB
-PARTITION BY RANGE (YEAR(changed_at) * 100 + MONTH(changed_at)) (
-  PARTITION p2026_01 VALUES LESS THAN (202602),
-  PARTITION p2026_02 VALUES LESS THAN (202603),
-  PARTITION p2026_03 VALUES LESS THAN (202604),
-  PARTITION p2026_04 VALUES LESS THAN (202605),
-  PARTITION p2026_05 VALUES LESS THAN (202606),
-  PARTITION p2026_06 VALUES LESS THAN (202607),
-  PARTITION p2026_07 VALUES LESS THAN (202608),
-  PARTITION p2026_08 VALUES LESS THAN (202609),
-  PARTITION p2026_09 VALUES LESS THAN (202610),
-  PARTITION p2026_10 VALUES LESS THAN (202611),
-  PARTITION p2026_11 VALUES LESS THAN (202612),
-  PARTITION p2026_12 VALUES LESS THAN (202701),
-  PARTITION p2027_01 VALUES LESS THAN (202702),
-  PARTITION p2027_02 VALUES LESS THAN (202703),
-  PARTITION p2027_03 VALUES LESS THAN (202704),
-  PARTITION p2027_04 VALUES LESS THAN (202705),
-  PARTITION p2027_05 VALUES LESS THAN (202706),
-  PARTITION p2027_06 VALUES LESS THAN (202707),
-  PARTITION p_future VALUES LESS THAN MAXVALUE
+PARTITION BY RANGE COLUMNS (changed_at) (
+  PARTITION p2026_01 VALUES LESS THAN ('2026-02-01'),
+  PARTITION p2026_02 VALUES LESS THAN ('2026-03-01'),
+  PARTITION p2026_03 VALUES LESS THAN ('2026-04-01'),
+  PARTITION p2026_04 VALUES LESS THAN ('2026-05-01'),
+  PARTITION p2026_05 VALUES LESS THAN ('2026-06-01'),
+  PARTITION p2026_06 VALUES LESS THAN ('2026-07-01'),
+  PARTITION p2026_07 VALUES LESS THAN ('2026-08-01'),
+  PARTITION p2026_08 VALUES LESS THAN ('2026-09-01'),
+  PARTITION p2026_09 VALUES LESS THAN ('2026-10-01'),
+  PARTITION p2026_10 VALUES LESS THAN ('2026-11-01'),
+  PARTITION p2026_11 VALUES LESS THAN ('2026-12-01'),
+  PARTITION p2026_12 VALUES LESS THAN ('2027-01-01'),
+  PARTITION p2027_01 VALUES LESS THAN ('2027-02-01'),
+  PARTITION p2027_02 VALUES LESS THAN ('2027-03-01'),
+  PARTITION p2027_03 VALUES LESS THAN ('2027-04-01'),
+  PARTITION p2027_04 VALUES LESS THAN ('2027-05-01'),
+  PARTITION p2027_05 VALUES LESS THAN ('2027-06-01'),
+  PARTITION p2027_06 VALUES LESS THAN ('2027-07-01'),
+  PARTITION p_future VALUES LESS THAN (MAXVALUE)
 );
 
 -- -----------------------------------------------------------------------------
@@ -337,6 +366,13 @@ CREATE TABLE daily_property_stats (
 
 -- -----------------------------------------------------------------------------
 -- 14. outbox_events — Transactional outbox for Debezium MySQL CDC -> Kafka
+--     Insert-only. Column mapping for the Debezium Outbox Event Router:
+--       event_id       -> table.field.event.id
+--       aggregate_type -> route.by.field   (selects the Kafka topic)
+--       aggregate_id   -> table.field.event.key (keeps order per aggregate)
+--       event_type     -> table.fields.additional.placement (header)
+--       payload        -> table.field.event.payload
+--       created_at     -> table.field.event.timestamp
 -- -----------------------------------------------------------------------------
 CREATE TABLE outbox_events (
   event_id          CHAR(36)        NOT NULL,

@@ -1,0 +1,1545 @@
+{
+ "tables": {
+  "amenities": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "code",
+     "type": "varchar(50)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "name",
+     "type": "varchar(100)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "icon",
+     "type": "varchar(50)",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_amenities_code": {
+     "unique": true,
+     "columns": [
+      "code"
+     ]
+    },
+    "uq_amenities_name": {
+     "unique": true,
+     "columns": [
+      "name"
+     ]
+    }
+   },
+   "foreign_keys": {},
+   "checks": []
+  },
+  "audit_logs": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "table_name",
+     "type": "varchar(64)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "record_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "action",
+     "type": "enum('INSERT','UPDATE','DELETE')",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "old_data",
+     "type": "json",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "new_data",
+     "type": "json",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "changed_by",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "changed_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_audit_changed_by": {
+     "unique": false,
+     "columns": [
+      "changed_by",
+      "changed_at"
+     ]
+    },
+    "idx_audit_table_record": {
+     "unique": false,
+     "columns": [
+      "table_name",
+      "record_id",
+      "changed_at"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id",
+      "changed_at"
+     ]
+    }
+   },
+   "foreign_keys": {},
+   "checks": []
+  },
+  "booking_nights": {
+   "columns": [
+    {
+     "name": "booking_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "room_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "stay_date",
+     "type": "date",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "price",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_booking_nights_room_date": {
+     "unique": false,
+     "columns": [
+      "room_id",
+      "stay_date"
+     ]
+    },
+    "idx_booking_nights_stay_date": {
+     "unique": false,
+     "columns": [
+      "stay_date",
+      "room_id"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "booking_id",
+      "stay_date"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_bn_booking": {
+     "columns": [
+      "booking_id"
+     ],
+     "ref_table": "bookings",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    },
+    "fk_bn_room": {
+     "columns": [
+      "room_id"
+     ],
+     "ref_table": "rooms",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_booking_nights_price",
+     "clause": "(`price` >= 0)"
+    }
+   ]
+  },
+  "bookings": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "booking_code",
+     "type": "varchar(32)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "user_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "room_type_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "check_in",
+     "type": "date",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "check_out",
+     "type": "date",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "guest_count",
+     "type": "int unsigned",
+     "extra": "",
+     "default": "1",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "night_count",
+     "type": "int",
+     "extra": "STORED GENERATED",
+     "default": null,
+     "nullable": true,
+     "generated": "(to_days(`check_out`) - to_days(`check_in`))"
+    },
+    {
+     "name": "status",
+     "type": "enum('PENDING_PAYMENT','CONFIRMED','CANCELLED','EXPIRED','COMPLETED')",
+     "extra": "",
+     "default": "PENDING_PAYMENT",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "total_amount",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "hold_expires_at",
+     "type": "datetime",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "confirmed_at",
+     "type": "datetime",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "cancelled_at",
+     "type": "datetime",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "cancellation_reason",
+     "type": "varchar(255)",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "event_version",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": "0",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_bookings_created_status": {
+     "unique": false,
+     "columns": [
+      "created_at",
+      "status"
+     ]
+    },
+    "idx_bookings_room_type_dates": {
+     "unique": false,
+     "columns": [
+      "room_type_id",
+      "check_in",
+      "check_out",
+      "status"
+     ]
+    },
+    "idx_bookings_status_hold": {
+     "unique": false,
+     "columns": [
+      "status",
+      "hold_expires_at"
+     ]
+    },
+    "idx_bookings_user_created": {
+     "unique": false,
+     "columns": [
+      "user_id",
+      "created_at"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_bookings_code": {
+     "unique": true,
+     "columns": [
+      "booking_code"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_bookings_room_type": {
+     "columns": [
+      "room_type_id"
+     ],
+     "ref_table": "room_types",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    },
+    "fk_bookings_user": {
+     "columns": [
+      "user_id"
+     ],
+     "ref_table": "users",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_bookings_cancelled_at",
+     "clause": "((`status` <> _utf8mb4\\'CANCELLED\\') or (`cancelled_at` is not null))"
+    },
+    {
+     "name": "chk_bookings_confirmed_at",
+     "clause": "((`status` not in (_utf8mb4\\'CONFIRMED\\',_utf8mb4\\'COMPLETED\\')) or (`confirmed_at` is not null))"
+    },
+    {
+     "name": "chk_bookings_dates",
+     "clause": "(`check_out` > `check_in`)"
+    },
+    {
+     "name": "chk_bookings_guest_count",
+     "clause": "(`guest_count` > 0)"
+    },
+    {
+     "name": "chk_bookings_pending_hold",
+     "clause": "((`status` <> _utf8mb4\\'PENDING_PAYMENT\\') or (`hold_expires_at` is not null))"
+    },
+    {
+     "name": "chk_bookings_total_amount",
+     "clause": "(`total_amount` >= 0)"
+    }
+   ]
+  },
+  "consumer_inbox": {
+   "columns": [
+    {
+     "name": "consumer_name",
+     "type": "varchar(100)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "event_id",
+     "type": "char(36)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "processed_at",
+     "type": "datetime(3)",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP(3)",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_consumer_inbox_processed": {
+     "unique": false,
+     "columns": [
+      "processed_at"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "consumer_name",
+      "event_id"
+     ]
+    }
+   },
+   "foreign_keys": {},
+   "checks": []
+  },
+  "daily_property_stats": {
+   "columns": [
+    {
+     "name": "property_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "stat_date",
+     "type": "date",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "revenue",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": "0.00",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "nights_sold",
+     "type": "int unsigned",
+     "extra": "",
+     "default": "0",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "total_rooms",
+     "type": "int unsigned",
+     "extra": "",
+     "default": "0",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "occupancy_rate",
+     "type": "decimal(5,2)",
+     "extra": "",
+     "default": "0.00",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "cancelled_bookings",
+     "type": "int unsigned",
+     "extra": "",
+     "default": "0",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_daily_stats_date": {
+     "unique": false,
+     "columns": [
+      "stat_date"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "property_id",
+      "stat_date"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_dps_property": {
+     "columns": [
+      "property_id"
+     ],
+     "ref_table": "properties",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "CASCADE",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_dps_occupancy",
+     "clause": "(`occupancy_rate` between 0.00 and 100.00)"
+    },
+    {
+     "name": "chk_dps_revenue",
+     "clause": "(`revenue` >= 0)"
+    }
+   ]
+  },
+  "outbox_events": {
+   "columns": [
+    {
+     "name": "event_id",
+     "type": "char(36)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "aggregate_type",
+     "type": "enum('booking','payment','catalog')",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "aggregate_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "aggregate_version",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "event_type",
+     "type": "varchar(100)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "payload",
+     "type": "json",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime(3)",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP(3)",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_outbox_created_at": {
+     "unique": false,
+     "columns": [
+      "created_at"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "event_id"
+     ]
+    },
+    "uq_outbox_aggregate_version": {
+     "unique": true,
+     "columns": [
+      "aggregate_type",
+      "aggregate_id",
+      "aggregate_version"
+     ]
+    }
+   },
+   "foreign_keys": {},
+   "checks": [
+    {
+     "name": "chk_outbox_version",
+     "clause": "(`aggregate_version` > 0)"
+    }
+   ]
+  },
+  "payments": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "booking_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "amount",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "status",
+     "type": "enum('PENDING','SUCCEEDED','FAILED','REFUNDED')",
+     "extra": "",
+     "default": "PENDING",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "payment_method",
+     "type": "varchar(50)",
+     "extra": "",
+     "default": "SIMULATED",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "transaction_ref",
+     "type": "varchar(100)",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "paid_at",
+     "type": "datetime",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "event_version",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": "0",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_payments_booking_status": {
+     "unique": false,
+     "columns": [
+      "booking_id",
+      "status"
+     ]
+    },
+    "idx_payments_paid_at": {
+     "unique": false,
+     "columns": [
+      "paid_at"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_payments_one_settled": {
+     "unique": true,
+     "columns": [
+      "((case when (`status` in (_utf8mb4\\'SUCCEEDED\\',_utf8mb4\\'REFUNDED\\')) then `booking_id` end))"
+     ]
+    },
+    "uq_payments_tx_ref": {
+     "unique": true,
+     "columns": [
+      "transaction_ref"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_payments_booking": {
+     "columns": [
+      "booking_id"
+     ],
+     "ref_table": "bookings",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_payments_amount",
+     "clause": "(`amount` >= 0)"
+    },
+    {
+     "name": "chk_payments_paid_at",
+     "clause": "((`status` not in (_utf8mb4\\'SUCCEEDED\\',_utf8mb4\\'REFUNDED\\')) or (`paid_at` is not null))"
+    }
+   ]
+  },
+  "properties": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "host_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "name",
+     "type": "varchar(200)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "city",
+     "type": "varchar(100)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "address",
+     "type": "varchar(255)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "status",
+     "type": "enum('ACTIVE','INACTIVE')",
+     "extra": "",
+     "default": "ACTIVE",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_properties_host": {
+     "unique": false,
+     "columns": [
+      "host_id"
+     ]
+    },
+    "idx_properties_status_city": {
+     "unique": false,
+     "columns": [
+      "status",
+      "city"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_properties_host": {
+     "columns": [
+      "host_id"
+     ],
+     "ref_table": "users",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": []
+  },
+  "property_amenities": {
+   "columns": [
+    {
+     "name": "property_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "amenity_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_property_amenities_amenity": {
+     "unique": false,
+     "columns": [
+      "amenity_id"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "property_id",
+      "amenity_id"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_pa_amenity": {
+     "columns": [
+      "amenity_id"
+     ],
+     "ref_table": "amenities",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    },
+    "fk_pa_property": {
+     "columns": [
+      "property_id"
+     ],
+     "ref_table": "properties",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "CASCADE",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": []
+  },
+  "reviews": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "booking_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "rating",
+     "type": "tinyint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "comment",
+     "type": "text",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_reviews_booking": {
+     "unique": true,
+     "columns": [
+      "booking_id"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_reviews_booking": {
+     "columns": [
+      "booking_id"
+     ],
+     "ref_table": "bookings",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_reviews_rating",
+     "clause": "(`rating` between 1 and 5)"
+    }
+   ]
+  },
+  "room_availability": {
+   "columns": [
+    {
+     "name": "room_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "stay_date",
+     "type": "date",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "price",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "status",
+     "type": "enum('OPEN','HELD','BOOKED','CLOSED')",
+     "extra": "",
+     "default": "OPEN",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "booking_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_room_avail_booking": {
+     "unique": false,
+     "columns": [
+      "booking_id"
+     ]
+    },
+    "idx_room_avail_date_status": {
+     "unique": false,
+     "columns": [
+      "stay_date",
+      "status",
+      "room_id"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "room_id",
+      "stay_date"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_room_avail_booking": {
+     "columns": [
+      "booking_id"
+     ],
+     "ref_table": "bookings",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    },
+    "fk_room_avail_room": {
+     "columns": [
+      "room_id"
+     ],
+     "ref_table": "rooms",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "CASCADE",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_room_avail_booking_status",
+     "clause": "(((`status` in (_utf8mb4\\'OPEN\\',_utf8mb4\\'CLOSED\\')) and (`booking_id` is null)) or ((`status` in (_utf8mb4\\'HELD\\',_utf8mb4\\'BOOKED\\')) and (`booking_id` is not null)))"
+    },
+    {
+     "name": "chk_room_avail_price",
+     "clause": "(`price` >= 0)"
+    }
+   ]
+  },
+  "room_types": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "property_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "name",
+     "type": "varchar(150)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "capacity",
+     "type": "int unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "base_price",
+     "type": "decimal(15,2)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_room_types_price_cap": {
+     "unique": false,
+     "columns": [
+      "base_price",
+      "capacity"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_room_types_id_property": {
+     "unique": true,
+     "columns": [
+      "id",
+      "property_id"
+     ]
+    },
+    "uq_room_types_property_name": {
+     "unique": true,
+     "columns": [
+      "property_id",
+      "name"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_room_types_property": {
+     "columns": [
+      "property_id"
+     ],
+     "ref_table": "properties",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "CASCADE",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": [
+    {
+     "name": "chk_room_types_base_price",
+     "clause": "(`base_price` >= 0)"
+    },
+    {
+     "name": "chk_room_types_capacity",
+     "clause": "(`capacity` > 0)"
+    }
+   ]
+  },
+  "rooms": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "room_type_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "property_id",
+     "type": "bigint unsigned",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "room_number",
+     "type": "varchar(30)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_rooms_type_property": {
+     "unique": false,
+     "columns": [
+      "room_type_id",
+      "property_id"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_rooms_property_number": {
+     "unique": true,
+     "columns": [
+      "property_id",
+      "room_number"
+     ]
+    }
+   },
+   "foreign_keys": {
+    "fk_rooms_room_type_property": {
+     "columns": [
+      "room_type_id",
+      "property_id"
+     ],
+     "ref_table": "room_types",
+     "ref_columns": [
+      "id",
+      "property_id"
+     ],
+     "on_delete": "RESTRICT",
+     "on_update": "NO ACTION"
+    }
+   },
+   "checks": []
+  },
+  "users": {
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "extra": "auto_increment",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "full_name",
+     "type": "varchar(150)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "email",
+     "type": "varchar(255)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "password_hash",
+     "type": "varchar(255)",
+     "extra": "",
+     "default": null,
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "phone_encrypted",
+     "type": "varbinary(255)",
+     "extra": "",
+     "default": null,
+     "nullable": true,
+     "generated": null
+    },
+    {
+     "name": "role",
+     "type": "enum('GUEST','HOST','ADMIN')",
+     "extra": "",
+     "default": "GUEST",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "status",
+     "type": "enum('ACTIVE','BLOCKED','DELETED')",
+     "extra": "",
+     "default": "ACTIVE",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "created_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    },
+    {
+     "name": "updated_at",
+     "type": "datetime",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "default": "CURRENT_TIMESTAMP",
+     "nullable": false,
+     "generated": null
+    }
+   ],
+   "indexes": {
+    "idx_users_role_status": {
+     "unique": false,
+     "columns": [
+      "role",
+      "status"
+     ]
+    },
+    "PRIMARY": {
+     "unique": true,
+     "columns": [
+      "id"
+     ]
+    },
+    "uq_users_email": {
+     "unique": true,
+     "columns": [
+      "email"
+     ]
+    }
+   },
+   "foreign_keys": {},
+   "checks": []
+  }
+ },
+ "views": [
+  "v_audit_summary",
+  "v_booking_detail",
+  "v_property_catalog",
+  "v_report_annual_revenue",
+  "v_report_cancellation_rate",
+  "v_report_daily_property_revenue",
+  "v_report_daily_revenue",
+  "v_report_monthly_revenue",
+  "v_report_occupancy_adr",
+  "v_report_top_properties"
+ ]
+}

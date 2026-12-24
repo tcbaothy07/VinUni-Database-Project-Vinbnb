@@ -125,7 +125,9 @@ For a stay from December 20 to 22, only Room B qualifies, because the **same roo
 | 12 | `audit_logs` | Change history | id, table_name, record_id, action, old_data, new_data, changed_by, changed_at |
 | 13 | `daily_property_stats` | Reporting table | property_id, stat_date, revenue, nights_sold, occupancy_rate |
  
-![Vinbnb core entities](docs/images/erd_conceptual.png)
+![Vinbnb entity-relationship diagram](docs/erd/png/01-er-overview.png)
+
+Full design document (requirements, ERD, 3NF proof, DDL, project plan): [`docs/erd/Vinbnb_Design_Document.pdf`](docs/erd/Vinbnb_Design_Document.pdf). Detailed diagrams per domain are in [`docs/erd/png`](docs/erd/png).
  
 ### Event tables
  
@@ -155,11 +157,13 @@ For a stay from December 20 to 22, only Room B qualifies, because the **same roo
 | Composite FK `rooms(room_type_id, property_id)` → `room_types(id, property_id)` | A room can't belong to another property's room type |
 | `night_count` as a generated column | The night count can never disagree with the dates |
 | Booking status rules enforced by a trigger (diagram below) | Illegal changes such as `CANCELLED → CONFIRMED` are rejected |
+| `booking_nights` key is `(booking_id, stay_date)` | A booking uses exactly one room per night |
+| Unique index `uq_payments_one_settled` on a `CASE` expression | A booking can fail payment many times but is paid only once |
 | Price snapshot in `booking_nights` | A price change never rewrites what past guests paid (a historical fact, so it doesn't break 3NF) |
 | `ON DELETE RESTRICT` on bookings and payments | Financial history can't be deleted by accident |
 | `audit_logs` written by triggers | Every change is logged, even one made outside the web app |
 | `daily_property_stats` refreshed nightly | Dashboards read a small pre-aggregated table instead of grouping all bookings |
-| Only `audit_logs` is partitioned (by month) | MySQL doesn't allow foreign keys on partitioned tables; `audit_logs` has none |
+| Only `audit_logs` is partitioned (by month, `RANGE COLUMNS (changed_at)`) | MySQL doesn't allow foreign keys on partitioned tables; `audit_logs` has none |
 | App account can only call procedures, no direct `UPDATE` on bookings or inventory | Even a buggy web app can't bypass the booking rules |
 | Phones encrypted with `AES_ENCRYPT`; passwords hashed with bcrypt | Leaked data doesn't expose phone numbers; password hashes are slow to crack |
 | `consumer_inbox` keyed by `(consumer_name, event_id)` | An event delivered twice is processed once |
@@ -274,10 +278,12 @@ Everyone contributes to the report, slides and demo, and presents their own part
 │   ├── 03_objects.sql     # procedures, triggers, views, events, functions
 │   ├── 04_security.sql    # accounts, grants, encryption
 │   ├── 05_perf.sql        # indexes, partitioning, benchmarks
-│   └── 06_tests.sql       # database tests
+│   ├── 06_tests_part2.sql # procedure, trigger and view tests
+│   └── 06_tests_schema.sql # constraint and foreign key tests
 ├── web/                   # Node.js + Express application
 ├── docker/debezium/       # connector config
-├── docs/                  # ERD, report, slides
+├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
+├── docs/                  # report, slides
 └── docker-compose.yml
 ```
  

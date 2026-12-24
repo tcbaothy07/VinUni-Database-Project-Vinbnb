@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking status machine</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Geist', system-ui, sans-serif; background: #f5f5f5; color: #2d3142; padding: 2.5rem 2rem; }
+    .frame { max-width: 1120px; margin: 0 auto; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    h1 { font-family: 'Instrument Serif', serif; font-size: 1.75rem; font-weight: 400; margin-bottom: 1.25rem; }
+    svg { width: 100%; min-width: 1080px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <h1>Booking status machine</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1080 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="state-title state-desc">
+        <title id="state-title">Booking status machine</title>
+        <desc id="state-desc">PENDING_PAYMENT becomes CONFIRMED, EXPIRED or CANCELLED. CONFIRMED becomes COMPLETED or CANCELLED. The other three are terminal.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M 54,96 L 110,96" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 330,96 L 450,96" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 670,96 L 790,96" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 180,132 L 180,260" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 280,132 L 280,188 Q 280,196 288,196 L 492,196 Q 500,196 500,204 L 500,260" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 600,132 L 600,260" fill="none" stroke="#4f5d75" stroke-width="1.1" marker-end="url(#arrow)"/>
+<circle cx="48" cy="96" r="6" fill="#2d3142"/>
+<rect x="110" y="60" width="220" height="72" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="220" y="92" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" text-anchor="middle" font-weight="600">PENDING_PAYMENT</text>
+<text x="220" y="112" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">nights HELD</text>
+<rect x="450" y="60" width="220" height="72" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+<text x="560" y="92" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" text-anchor="middle" font-weight="600">CONFIRMED</text>
+<text x="560" y="112" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">nights BOOKED</text>
+<rect x="790" y="60" width="220" height="72" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="900" y="92" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" text-anchor="middle" font-weight="600">COMPLETED</text>
+<text x="900" y="112" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">nights stay BOOKED</text>
+<rect x="110" y="260" width="220" height="72" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="220" y="292" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" text-anchor="middle" font-weight="600">EXPIRED</text>
+<text x="220" y="312" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">nights back to OPEN</text>
+<rect x="450" y="260" width="220" height="72" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="560" y="292" fill="#2d3142" font-size="14" font-family="'Geist', sans-serif" text-anchor="middle" font-weight="600">CANCELLED</text>
+<text x="560" y="312" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">nights back to OPEN</text>
+<text x="390" y="84" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">payment ok</text>
+<text x="730" y="84" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">after check_out</text>
+<text x="170" y="200" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="end">hold passes</text>
+<text x="170" y="216" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="end">15 minutes</text>
+<text x="390" y="186" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">guest cancels</text>
+<text x="612" y="192" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace">cancel before</text>
+<text x="612" y="208" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace">check-in day, refund</text>
+<text x="76" y="84" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">book</text>
+<text x="790" y="280" fill="#2d3142" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Terminal states cannot change.</text>
+<text x="790" y="300" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">trg_bookings_before_update rejects</text>
+<text x="790" y="316" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">every transition not drawn here.</text>
+<line x1="40" y1="380" x2="1040" y2="380" stroke="rgba(45,49,66,0.14)" stroke-width="0.8"/>
+<line x1="40" y1="399" x2="62" y2="399" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="70" y="403" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Allowed transition</text>
+<rect x="192" y="394" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="222" y="403" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Booking status, with the effect on room_availability</text>
+<rect x="520" y="394" width="16" height="10" rx="2" fill="rgba(191,69,32,0.10)" stroke="#bf4520" stroke-width="1"/>
+<text x="550" y="403" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Paid stay</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
