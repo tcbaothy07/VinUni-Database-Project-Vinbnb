@@ -68,8 +68,8 @@ router.post("/bookings/:id/payments", limited,
     amount: money.required(), method: Joi.string().trim().max(50).default("SIMULATED"),
   } }),
   async (req, res) => {
-    await ownBooking(req.params.id, req.user.id); // sp_confirm_payment does not check the owner
-    await call("sp_confirm_payment", [req.params.id, req.body.amount, req.body.method, null], ["payment_id"]);
+    await ownBooking(req.params.id, req.user.id);
+    await call("sp_confirm_payment", [req.params.id, req.user.id, req.body.amount, req.body.method, null], ["payment_id"]);
     res.status(201).json({ data: await ownBooking(req.params.id, req.user.id) });
   });
 

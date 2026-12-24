@@ -107,7 +107,7 @@ BEGIN
   -- ===========================================================================
   -- T5: sp_confirm_payment promotes booking to CONFIRMED and nights to BOOKED
   -- ===========================================================================
-  CALL sp_confirm_payment(v_booking_id, v_total_amount, 'SIMULATED', NULL, v_payment_id);
+  CALL sp_confirm_payment(v_booking_id, 5, v_total_amount, 'SIMULATED', NULL, v_payment_id);
   SELECT COUNT(*) INTO v_count_check
   FROM room_availability
   WHERE booking_id = v_booking_id AND status = 'BOOKED';
@@ -305,6 +305,89 @@ BEGIN
     LEFT(@reuse_error, 100)
   );
   CALL sp_cancel_booking(v_booking_id, 6, 'part 2 test clean-up');
+
+  -- ===========================================================================
+  -- T17: sp_create_booking reclaims an expired hold inline (without sp_expire_holds)
+  -- ===========================================================================
+  CALL sp_create_booking(5, 7, DATE_ADD(CURDATE(), INTERVAL 210 DAY), DATE_ADD(CURDATE(), INTERVAL 212 DAY), 2,
+                         NULL, v_booking_id, v_booking_code, v_total_amount, @is_replay);
+  UPDATE bookings SET hold_expires_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = v_booking_id;
+  -- Another guest books the exact same last room immediately; overdue hold is reclaimed inline
+  CALL sp_create_booking(6, 7, DATE_ADD(CURDATE(), INTERVAL 210 DAY), DATE_ADD(CURDATE(), INTERVAL 212 DAY), 2,
+                         NULL, v_booking_id_2, v_booking_code_2, v_total_amount_2, @is_replay_2);
+  SELECT COUNT(*) INTO v_count_check FROM bookings WHERE id = v_booking_id AND status = 'EXPIRED';
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T17: sp_create_booking reclaims overdue hold inline',
+    IF(v_booking_id_2 IS NOT NULL AND v_count_check = 1, 'PASS', 'FAIL'),
+    CONCAT('expired_old=', v_booking_id, ', new_booking=', v_booking_id_2)
+  );
+
+  -- ===========================================================================
+  -- T18: sp_confirm_payment rejects an unauthorized user inside the database
+  -- ===========================================================================
+  SET v_test_failed = 0;
+  SET v_err_msg = '';
+  BEGIN
+    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
+    BEGIN
+      GET DIAGNOSTICS CONDITION 1 v_err_msg = MESSAGE_TEXT;
+      SET v_test_failed = 1;
+    END;
+    -- Booking v_booking_id_2 belongs to user 6; user 5 must be rejected
+    CALL sp_confirm_payment(v_booking_id_2, 5, v_total_amount_2, 'SIMULATED', NULL, v_payment_id);
+  END;
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T18: sp_confirm_payment blocks non-owner inside DB',
+    IF(v_test_failed = 1 AND v_err_msg LIKE 'UNAUTHORIZED%', 'PASS', 'FAIL'),
+    LEFT(v_err_msg, 120)
+  );
+  CALL sp_cancel_booking(v_booking_id_2, 6, 'T17/T18 cleanup');
+
+  -- ===========================================================================
+  -- T19: Audit logs record old_data on sp_set_nightly_price & payment DELETE
+  -- ===========================================================================
+  SELECT COUNT(*) INTO v_count_check
+  FROM audit_logs
+  WHERE table_name = 'room_availability'
+    AND record_id = 7
+    AND old_data IS NOT NULL
+    AND JSON_EXTRACT(old_data, '$.min_old_price') IS NOT NULL;
+
+  SET @current_user_id = 1;
+  INSERT INTO payments (booking_id, amount, status, payment_method, transaction_ref)
+  VALUES (15, 100000.00, 'FAILED', 'SIMULATED', 'TEST-DEL-AUDIT-001');
+  SET v_payment_id = LAST_INSERT_ID();
+  DELETE FROM payments WHERE id = v_payment_id;
+
+  SELECT v_count_check + COUNT(*) INTO v_count_check
+  FROM audit_logs
+  WHERE table_name = 'payments' AND record_id = v_payment_id AND action = 'DELETE';
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T19: Audit logs capture price old_data and payment DELETE',
+    IF(v_count_check >= 2, 'PASS', 'FAIL'),
+    CONCAT('matched_audit_checks=', v_count_check)
+  );
+
+  -- ===========================================================================
+  -- T20: v_report_daily_revenue uses weighted system-wide occupancy rate
+  -- ===========================================================================
+  SELECT COUNT(*) INTO v_count_check
+  FROM v_report_daily_revenue
+  WHERE total_rooms > 0
+    AND ABS(avg_occupancy_rate - LEAST(100.00, ROUND((nights_sold / total_rooms) * 100, 2))) > 0.01;
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T20: v_report_daily_revenue weighted occupancy rate is exact',
+    IF(v_count_check = 0, 'PASS', 'FAIL'),
+    CONCAT('mismatched_days=', v_count_check)
+  );
 
   -- Print final summary table
   SELECT * FROM tmp_test_results ORDER BY test_no ASC;

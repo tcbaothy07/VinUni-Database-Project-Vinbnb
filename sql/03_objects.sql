@@ -9,8 +9,8 @@
 --     2. Stored Procedures (21): booking, payment, cancellation, hold expiry,
 --                                stay completion, room/inventory/pricing mgmt,
 --                                daily stats refresh, search, CRUD, reviews
---     3. Triggers          (11): booking status machine, audit logs, review
---                                eligibility, transactional outbox (CDC)
+--     3. Triggers          (15): booking status machine, audit logs (incl. DELETE),
+--                                review eligibility, transactional outbox (CDC)
 --     4. Views             (10): catalog, booking detail, daily/monthly/annual
 --                                revenue (LAG, RANK, SUM OVER, 7d moving avg),
 --                                occupancy & ADR, cancellation rate, top
@@ -45,12 +45,16 @@ DROP VIEW IF EXISTS v_booking_detail;
 DROP VIEW IF EXISTS v_property_catalog;
 
 DROP TRIGGER IF EXISTS trg_reviews_before_insert;
+DROP TRIGGER IF EXISTS trg_users_after_delete;
 DROP TRIGGER IF EXISTS trg_users_after_update;
+DROP TRIGGER IF EXISTS trg_room_types_after_delete;
 DROP TRIGGER IF EXISTS trg_room_types_after_update;
+DROP TRIGGER IF EXISTS trg_payments_after_delete;
 DROP TRIGGER IF EXISTS trg_payments_after_update;
 DROP TRIGGER IF EXISTS trg_payments_before_update;
 DROP TRIGGER IF EXISTS trg_payments_after_insert;
 DROP TRIGGER IF EXISTS trg_payments_before_insert;
+DROP TRIGGER IF EXISTS trg_bookings_after_delete;
 DROP TRIGGER IF EXISTS trg_bookings_after_update;
 DROP TRIGGER IF EXISTS trg_bookings_before_update;
 DROP TRIGGER IF EXISTS trg_bookings_after_insert;
@@ -155,7 +159,20 @@ BEGIN
       AND p.status = 'ACTIVE'
       AND ra.stay_date >= p_check_in
       AND ra.stay_date <  p_check_out
-      AND ra.status = 'OPEN'
+      AND (
+        ra.status = 'OPEN'
+        OR (
+          ra.status = 'HELD'
+          AND EXISTS (
+            SELECT 1
+            FROM bookings b
+            WHERE b.id = ra.booking_id
+              AND b.status = 'PENDING_PAYMENT'
+              AND b.hold_expires_at IS NOT NULL
+              AND b.hold_expires_at <= NOW()
+          )
+        )
+      )
     GROUP BY r.id
     HAVING COUNT(*) = v_nights
   ) INTO v_available;
@@ -204,10 +221,23 @@ proc: BEGIN
   DECLARE v_property_status   VARCHAR(20);
   DECLARE v_candidate_room_id BIGINT UNSIGNED;
   DECLARE v_assigned_room_id  BIGINT UNSIGNED DEFAULT NULL;
-  DECLARE v_open_nights       INT DEFAULT 0;
-  DECLARE v_room_total        DECIMAL(15, 2) DEFAULT 0.00;
-  DECLARE v_done              TINYINT(1) DEFAULT 0;
-  DECLARE v_same_request      TINYINT(1);
+  DECLARE v_open_nights        INT DEFAULT 0;
+  DECLARE v_room_total         DECIMAL(15, 2) DEFAULT 0.00;
+  DECLARE v_done               TINYINT(1) DEFAULT 0;
+  DECLARE v_same_request       TINYINT(1);
+  DECLARE v_expired_booking_id BIGINT UNSIGNED;
+
+  DECLARE cur_expired_holds CURSOR FOR
+    SELECT b.id
+    FROM bookings b
+    WHERE b.room_type_id = p_room_type_id
+      AND b.status = 'PENDING_PAYMENT'
+      AND b.hold_expires_at IS NOT NULL
+      AND b.hold_expires_at <= NOW()
+      AND b.check_in  < p_check_out
+      AND b.check_out > p_check_in
+    ORDER BY b.id ASC
+    FOR UPDATE SKIP LOCKED;
 
   DECLARE cur_rooms CURSOR FOR
     SELECT r.id
@@ -303,6 +333,33 @@ proc: BEGIN
   END IF;
 
   SET v_nights = DATEDIFF(p_check_out, p_check_in);
+
+  -- Reclaim any overdue holds overlapping this stay window inline so rooms are
+  -- never stuck even if MySQL event_scheduler is disabled or slightly behind.
+  SET @current_user_id = NULL;
+  SET v_done = 0;
+  OPEN cur_expired_holds;
+
+  reclaim_loop: LOOP
+    FETCH cur_expired_holds INTO v_expired_booking_id;
+    IF v_done = 1 THEN
+      LEAVE reclaim_loop;
+    END IF;
+
+    UPDATE room_availability
+    SET status     = 'OPEN',
+        booking_id = NULL
+    WHERE booking_id = v_expired_booking_id
+      AND status     = 'HELD';
+
+    UPDATE bookings
+    SET status = 'EXPIRED'
+    WHERE id     = v_expired_booking_id
+      AND status = 'PENDING_PAYMENT';
+  END LOOP;
+
+  CLOSE cur_expired_holds;
+
   SET @current_user_id = p_user_id;
 
   -- Scan candidate rooms in ascending PK order and lock their night rows
@@ -385,9 +442,11 @@ END$$
 -- sp_confirm_payment (FR4, FR8)
 --   Records a simulated payment and atomically promotes PENDING_PAYMENT -> CONFIRMED
 --   and HELD room-nights -> BOOKED if the 15-minute hold has not expired.
+--   Verifies p_actor_id is the booking owner or an ACTIVE ADMIN inside the DB.
 -- -----------------------------------------------------------------------------
 CREATE PROCEDURE sp_confirm_payment(
   IN  p_booking_id      BIGINT UNSIGNED,
+  IN  p_actor_id        BIGINT UNSIGNED,
   IN  p_amount          DECIMAL(15, 2),
   IN  p_payment_method  VARCHAR(50),
   IN  p_transaction_ref VARCHAR(100),
@@ -395,6 +454,7 @@ CREATE PROCEDURE sp_confirm_payment(
 )
 BEGIN
   DECLARE v_user_id         BIGINT UNSIGNED;
+  DECLARE v_actor_role      VARCHAR(20);
   DECLARE v_status          VARCHAR(20);
   DECLARE v_total_amount    DECIMAL(15, 2);
   DECLARE v_hold_expires_at DATETIME;
@@ -422,7 +482,16 @@ BEGIN
       SET MESSAGE_TEXT = 'BOOKING_NOT_FOUND: Booking does not exist.';
   END IF;
 
-  SET @current_user_id = v_user_id;
+  SELECT u.role INTO v_actor_role
+  FROM users u
+  WHERE u.id = p_actor_id AND u.status = 'ACTIVE';
+
+  IF v_actor_role IS NULL OR (p_actor_id <> v_user_id AND v_actor_role <> 'ADMIN') THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Only the booking guest or an ADMIN may confirm payment.';
+  END IF;
+
+  SET @current_user_id = p_actor_id;
 
   IF v_status <> 'PENDING_PAYMENT' THEN
     SIGNAL SQLSTATE '45000'
@@ -738,9 +807,13 @@ CREATE PROCEDURE sp_set_nightly_price(
   IN p_new_price    DECIMAL(15, 2)
 )
 BEGIN
-  DECLARE v_owner_id     BIGINT UNSIGNED;
-  DECLARE v_actor_role   VARCHAR(20);
-  DECLARE v_affected     INT DEFAULT 0;
+  DECLARE v_owner_id            BIGINT UNSIGNED;
+  DECLARE v_actor_role          VARCHAR(20);
+  DECLARE v_affected            INT DEFAULT 0;
+  DECLARE v_old_row_count       INT DEFAULT 0;
+  DECLARE v_old_min_price       DECIMAL(15, 2);
+  DECLARE v_old_max_price       DECIMAL(15, 2);
+  DECLARE v_old_distinct_prices TEXT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -781,6 +854,20 @@ BEGIN
 
   START TRANSACTION;
 
+  -- Snapshot previous nightly prices before updating so audit_logs records old_data
+  SELECT
+    COUNT(*),
+    MIN(ra.price),
+    MAX(ra.price),
+    GROUP_CONCAT(DISTINCT ra.price ORDER BY ra.price SEPARATOR ',')
+  INTO v_old_row_count, v_old_min_price, v_old_max_price, v_old_distinct_prices
+  FROM room_availability ra
+  JOIN rooms r ON r.id = ra.room_id
+  WHERE r.room_type_id = p_room_type_id
+    AND ra.stay_date BETWEEN p_start_date AND p_end_date
+    AND ra.status IN ('OPEN', 'CLOSED')
+  FOR UPDATE;
+
   UPDATE room_availability ra
   JOIN rooms r ON r.id = ra.room_id
   SET ra.price = p_new_price
@@ -795,7 +882,15 @@ BEGIN
     'room_availability',
     p_room_type_id,
     'UPDATE',
-    NULL,
+    JSON_OBJECT(
+      'room_type_id',    p_room_type_id,
+      'start_date',      p_start_date,
+      'end_date',        p_end_date,
+      'min_old_price',   v_old_min_price,
+      'max_old_price',   v_old_max_price,
+      'distinct_prices', v_old_distinct_prices,
+      'matching_rows',   v_old_row_count
+    ),
     JSON_OBJECT(
       'room_type_id', p_room_type_id,
       'start_date',   p_start_date,
@@ -1101,7 +1196,20 @@ BEGIN
     JOIN room_availability ra ON ra.room_id = r.id
     WHERE ra.stay_date >= p_check_in
       AND ra.stay_date <  p_check_out
-      AND ra.status = 'OPEN'
+      AND (
+        ra.status = 'OPEN'
+        OR (
+          ra.status = 'HELD'
+          AND EXISTS (
+            SELECT 1
+            FROM bookings b
+            WHERE b.id = ra.booking_id
+              AND b.status = 'PENDING_PAYMENT'
+              AND b.hold_expires_at IS NOT NULL
+              AND b.hold_expires_at <= NOW()
+          )
+        )
+      )
     GROUP BY r.id, r.room_type_id
     HAVING COUNT(*) = v_nights
   ),
@@ -1798,6 +1906,29 @@ BEGIN
   END IF;
 END$$
 
+CREATE TRIGGER trg_bookings_after_delete
+AFTER DELETE ON bookings
+FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  VALUES (
+    'bookings',
+    OLD.id,
+    'DELETE',
+    JSON_OBJECT(
+      'booking_code', OLD.booking_code,
+      'user_id',      OLD.user_id,
+      'room_type_id', OLD.room_type_id,
+      'check_in',     OLD.check_in,
+      'check_out',    OLD.check_out,
+      'status',       OLD.status,
+      'total_amount', OLD.total_amount
+    ),
+    NULL,
+    @current_user_id
+  );
+END$$
+
 -- -----------------------------------------------------------------------------
 -- Payments triggers: version init, audit log, outbox CDC
 -- -----------------------------------------------------------------------------
@@ -1910,6 +2041,28 @@ BEGIN
   END IF;
 END$$
 
+CREATE TRIGGER trg_payments_after_delete
+AFTER DELETE ON payments
+FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  VALUES (
+    'payments',
+    OLD.id,
+    'DELETE',
+    JSON_OBJECT(
+      'booking_id',      OLD.booking_id,
+      'amount',          OLD.amount,
+      'status',          OLD.status,
+      'payment_method',  OLD.payment_method,
+      'transaction_ref', OLD.transaction_ref,
+      'paid_at',         OLD.paid_at
+    ),
+    NULL,
+    @current_user_id
+  );
+END$$
+
 -- -----------------------------------------------------------------------------
 -- Room types audit trigger (FR7: log base_price & room category changes)
 -- -----------------------------------------------------------------------------
@@ -1940,6 +2093,26 @@ BEGIN
   END IF;
 END$$
 
+CREATE TRIGGER trg_room_types_after_delete
+AFTER DELETE ON room_types
+FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  VALUES (
+    'room_types',
+    OLD.id,
+    'DELETE',
+    JSON_OBJECT(
+      'property_id', OLD.property_id,
+      'name',        OLD.name,
+      'capacity',    OLD.capacity,
+      'base_price',  OLD.base_price
+    ),
+    NULL,
+    @current_user_id
+  );
+END$$
+
 -- -----------------------------------------------------------------------------
 -- Users audit trigger (FR7: log role & account status changes; no secrets)
 -- -----------------------------------------------------------------------------
@@ -1958,6 +2131,21 @@ BEGIN
       @current_user_id
     );
   END IF;
+END$$
+
+CREATE TRIGGER trg_users_after_delete
+AFTER DELETE ON users
+FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (table_name, record_id, action, old_data, new_data, changed_by)
+  VALUES (
+    'users',
+    OLD.id,
+    'DELETE',
+    JSON_OBJECT('email', OLD.email, 'role', OLD.role, 'status', OLD.status),
+    NULL,
+    @current_user_id
+  );
 END$$
 
 -- -----------------------------------------------------------------------------
@@ -2121,7 +2309,11 @@ WITH daily_agg AS (
         THEN ROUND(SUM(dps.revenue) / SUM(dps.nights_sold), 2)
       ELSE 0.00
     END AS adr,
-    ROUND(AVG(dps.occupancy_rate), 2) AS avg_occupancy_rate
+    CASE
+      WHEN SUM(dps.total_rooms) > 0
+        THEN LEAST(100.00, ROUND((SUM(dps.nights_sold) / SUM(dps.total_rooms)) * 100, 2))
+      ELSE 0.00
+    END AS avg_occupancy_rate
   FROM daily_property_stats dps
   GROUP BY dps.stat_date
 )

@@ -322,7 +322,7 @@ Everyone contributes to the report, slides and demo, and presents their own part
 | [`docs/TESTING.md`](docs/TESTING.md) | everyone | What is tested, what is missing, evidence for the report |
 | [`web/README.md`](web/README.md) | everyone | API reference |
 
-Work on the branch `tueanh/erd-backend-core`, or on your own branch made from it. `main` is merged at the end.
+Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` has been merged into `main`).
 
 ## Repository structure
  
