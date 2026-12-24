@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vinbnb entity-relationship diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Geist', system-ui, sans-serif; background: #f5f5f5; color: #2d3142; padding: 2.5rem 2rem; }
+    .frame { max-width: 1440px; margin: 0 auto; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    h1 { font-family: 'Instrument Serif', serif; font-size: 1.75rem; font-weight: 400; margin-bottom: 1.25rem; }
+    svg { width: 100%; min-width: 1400px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <h1>Vinbnb entity-relationship diagram</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1400 652" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="er-title er-desc">
+        <title id="er-title">Vinbnb entity-relationship diagram</title>
+        <desc id="er-desc">Ten core entities. Users host properties and make bookings; properties offer room types that group rooms; each room has one availability row per night; bookings hold availability rows and own nights, payments and one review.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M 270,90 L 390,90" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 620,90 L 740,90" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 970,90 L 1090,90" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 270,276 L 442,276 Q 450,276 450,268 L 450,156" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 270,324 L 740,324" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 855,156 L 855,236" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 1205,156 L 1205,236" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 970,302 L 1090,302" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 800,368 L 800,400 Q 800,408 792,408 L 513,408 Q 505,408 505,416 L 505,448" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 855,368 L 855,448" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 910,368 L 910,400 Q 910,408 918,408 L 1197,408 Q 1205,408 1205,416 L 1205,448" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<path d="M 1320,90 L 1352,90 Q 1360,90 1360,98 L 1360,506 Q 1360,514 1352,514 L 1320,514" fill="none" stroke="#4f5d75" stroke-width="1.1"/>
+<rect x="40" y="24" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 40,60 V 30 Q 40,24 46,24 H 264 Q 270,24 270,30 V 60 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="40" y1="60" x2="270" y2="60" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="54" y="48" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">amenities</text>
+<text x="54" y="80" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="256" y="80" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="54" y="100" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">code</text>
+<text x="256" y="100" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">unique</text>
+<text x="54" y="120" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">name</text>
+<text x="256" y="120" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">unique</text>
+<rect x="390" y="24" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 390,60 V 30 Q 390,24 396,24 H 614 Q 620,24 620,30 V 60 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="390" y1="60" x2="620" y2="60" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="404" y="48" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">properties</text>
+<text x="404" y="80" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="606" y="80" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="404" y="100" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ host_id</text>
+<text x="606" y="100" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">users</text>
+<text x="404" y="120" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">name, city</text>
+<text x="606" y="120" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="404" y="140" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">status</text>
+<text x="606" y="140" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="740" y="24" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 740,60 V 30 Q 740,24 746,24 H 964 Q 970,24 970,30 V 60 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="740" y1="60" x2="970" y2="60" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="754" y="48" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">room_types</text>
+<text x="754" y="80" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="956" y="80" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="754" y="100" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ property_id</text>
+<text x="956" y="100" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">properties</text>
+<text x="754" y="120" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">name, capacity</text>
+<text x="956" y="120" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="754" y="140" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">base_price</text>
+<text x="956" y="140" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="1090" y="24" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 1090,60 V 30 Q 1090,24 1096,24 H 1314 Q 1320,24 1320,30 V 60 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="1090" y1="60" x2="1320" y2="60" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="1104" y="48" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">rooms</text>
+<text x="1104" y="80" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="1306" y="80" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="1104" y="100" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ room_type_id</text>
+<text x="1306" y="100" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">room_types</text>
+<text x="1104" y="120" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ property_id</text>
+<text x="1306" y="120" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">room_types</text>
+<text x="1104" y="140" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">room_number</text>
+<text x="1306" y="140" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="40" y="236" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 40,272 V 242 Q 40,236 46,236 H 264 Q 270,236 270,242 V 272 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="40" y1="272" x2="270" y2="272" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="54" y="260" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">users</text>
+<text x="54" y="292" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="256" y="292" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="54" y="312" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">email</text>
+<text x="256" y="312" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">unique</text>
+<text x="54" y="332" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">role</text>
+<text x="256" y="332" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="54" y="352" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">status</text>
+<text x="256" y="352" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="740" y="236" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 740,272 V 242 Q 740,236 746,236 H 964 Q 970,236 970,242 V 272 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="740" y1="272" x2="970" y2="272" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="754" y="260" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">bookings</text>
+<text x="754" y="292" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="956" y="292" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="754" y="312" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ user_id</text>
+<text x="956" y="312" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">users</text>
+<text x="754" y="332" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ room_type_id</text>
+<text x="956" y="332" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">room_types</text>
+<text x="754" y="352" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">check_in, check_out, status</text>
+<text x="956" y="352" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="1090" y="236" width="230" height="132" rx="6" fill="#ffffff" stroke="#bf4520" stroke-width="1.4"/>
+<path d="M 1090,272 V 242 Q 1090,236 1096,236 H 1314 Q 1320,236 1320,242 V 272 Z" fill="rgba(191,69,32,0.10)"/>
+<line x1="1090" y1="272" x2="1320" y2="272" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="1104" y="260" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">room_availability</text>
+<text x="1104" y="292" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># room_id, stay_date</text>
+<text x="1306" y="292" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">one row</text>
+<text x="1104" y="312" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">price</text>
+<text x="1306" y="312" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">per room</text>
+<text x="1104" y="332" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">status</text>
+<text x="1306" y="332" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">per night</text>
+<text x="1104" y="352" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ booking_id</text>
+<text x="1306" y="352" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">bookings</text>
+<rect x="390" y="448" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 390,484 V 454 Q 390,448 396,448 H 614 Q 620,448 620,454 V 484 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="390" y1="484" x2="620" y2="484" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="404" y="472" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">reviews</text>
+<text x="404" y="504" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="606" y="504" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="404" y="524" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ booking_id</text>
+<text x="606" y="524" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">unique</text>
+<text x="404" y="544" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">rating</text>
+<text x="606" y="544" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">1 to 5</text>
+<text x="404" y="564" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">comment</text>
+<text x="606" y="564" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<rect x="740" y="448" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 740,484 V 454 Q 740,448 746,448 H 964 Q 970,448 970,454 V 484 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="740" y1="484" x2="970" y2="484" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="754" y="472" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">payments</text>
+<text x="754" y="504" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># id</text>
+<text x="956" y="504" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="754" y="524" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ booking_id</text>
+<text x="956" y="524" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">bookings</text>
+<text x="754" y="544" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">amount, status</text>
+<text x="956" y="544" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="754" y="564" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">transaction_ref</text>
+<text x="956" y="564" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">unique</text>
+<rect x="1090" y="448" width="230" height="132" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<path d="M 1090,484 V 454 Q 1090,448 1096,448 H 1314 Q 1320,448 1320,454 V 484 Z" fill="rgba(45,49,66,0.06)"/>
+<line x1="1090" y1="484" x2="1320" y2="484" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="1104" y="472" fill="#2d3142" font-size="15" font-family="'Geist', sans-serif" font-weight="600">booking_nights</text>
+<text x="1104" y="504" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace"># booking_id, stay_date</text>
+<text x="1306" y="504" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end"></text>
+<text x="1104" y="524" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ booking_id</text>
+<text x="1306" y="524" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">bookings</text>
+<text x="1104" y="544" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">→ room_id</text>
+<text x="1306" y="544" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">rooms</text>
+<text x="1104" y="564" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace">price</text>
+<text x="1306" y="564" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">snapshot</text>
+<text x="330" y="106" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">has</text>
+<text x="292" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="368" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="680" y="106" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">offers</text>
+<text x="635" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="718" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="1030" y="106" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">groups</text>
+<text x="985" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="1068" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="360" y="268" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">hosts</text>
+<text x="285" y="269" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="472" y="174" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="505" y="340" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">makes</text>
+<text x="285" y="317" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="718" y="317" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="826" y="199" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">sold as</text>
+<text x="867" y="174" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="877" y="228" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="1172" y="199" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">opens</text>
+<text x="1217" y="174" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="1227" y="228" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="1030" y="318" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">holds</text>
+<text x="992" y="295" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..1</text>
+<text x="1068" y="295" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="652" y="400" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">reviewed in</text>
+<text x="788" y="386" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="527" y="440" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..1</text>
+<text x="824" y="423" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">paid by</text>
+<text x="867" y="386" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="877" y="440" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="1050" y="400" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">priced by</text>
+<text x="922" y="386" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="1227" y="440" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1..N</text>
+<text x="1337" y="411" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif" text-anchor="middle" font-style="italic">used</text>
+<text x="1332" y="83" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">1</text>
+<text x="1341" y="507" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" font-weight="600">0..N</text>
+<text x="40" y="462" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.12em">NOT DRAWN HERE</text>
+<text x="40" y="484" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">property_amenities resolves the</text>
+<text x="40" y="502" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">M:N between properties and amenities.</text>
+<text x="40" y="520" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">daily_property_stats, audit_logs,</text>
+<text x="40" y="538" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">outbox_events and consumer_inbox are</text>
+<text x="40" y="556" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">supporting tables (Figure 5).</text>
+<line x1="40" y1="612" x2="1360" y2="612" stroke="rgba(45,49,66,0.14)" stroke-width="0.8"/>
+<rect x="40" y="626" width="16" height="10" rx="2" fill="rgba(191,69,32,0.10)" stroke="#bf4520" stroke-width="1"/>
+<text x="70" y="635" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Inventory core: prevents double booking</text>
+<rect x="301" y="626" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="331" y="635" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Entity</text>
+<line x1="390" y1="631" x2="412" y2="631" stroke="#4f5d75" stroke-width="1.2"/>
+<text x="420" y="635" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">Relationship, min..max at each end</text>
+<text x="625" y="635" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif"># primary key</text>
+<text x="721" y="635" fill="#4f5d75" font-size="10" font-family="'Geist', sans-serif">→ foreign key</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

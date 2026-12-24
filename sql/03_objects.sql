@@ -6,7 +6,7 @@
 -- Description:
 --   Implements all in-database business logic for Vinbnb:
 --     1. Stored Functions   (2): fn_occupancy_rate, fn_is_stay_available
---     2. Stored Procedures (16): booking, payment, cancellation, hold expiry,
+--     2. Stored Procedures (21): booking, payment, cancellation, hold expiry,
 --                                stay completion, room/inventory/pricing mgmt,
 --                                daily stats refresh, search, CRUD, reviews
 --     3. Triggers          (11): booking status machine, audit logs, review
@@ -56,6 +56,11 @@ DROP TRIGGER IF EXISTS trg_bookings_before_update;
 DROP TRIGGER IF EXISTS trg_bookings_after_insert;
 DROP TRIGGER IF EXISTS trg_bookings_before_insert;
 
+DROP PROCEDURE IF EXISTS sp_delete_amenity;
+DROP PROCEDURE IF EXISTS sp_upsert_amenity;
+DROP PROCEDURE IF EXISTS sp_delete_room;
+DROP PROCEDURE IF EXISTS sp_update_room;
+DROP PROCEDURE IF EXISTS sp_delete_room_type;
 DROP PROCEDURE IF EXISTS sp_submit_review;
 DROP PROCEDURE IF EXISTS sp_set_property_amenity;
 DROP PROCEDURE IF EXISTS sp_upsert_room_type;
@@ -173,6 +178,12 @@ END$$
 --       the clustered PK (room_id, stay_date) -> deadlock-free across all races.
 --     - Conditionally updates `WHERE status = 'OPEN'` and verifies ROW_COUNT().
 --     - Writes immutable nightly prices into `booking_nights`.
+--   Idempotency guarantee:
+--     - Locks the guest's `users` row first, so two requests of one guest run
+--       one after the other. The second one finds the key and returns the first
+--       booking (p_is_replay = 1) instead of creating another.
+--     - The same key with different booking details is rejected.
+--     - p_idempotency_key may be NULL for SQL scripts; the web app always sends it.
 -- -----------------------------------------------------------------------------
 CREATE PROCEDURE sp_create_booking(
   IN  p_user_id      BIGINT UNSIGNED,
@@ -180,11 +191,13 @@ CREATE PROCEDURE sp_create_booking(
   IN  p_check_in     DATE,
   IN  p_check_out    DATE,
   IN  p_guest_count  INT UNSIGNED,
+  IN  p_idempotency_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
   OUT p_booking_id   BIGINT UNSIGNED,
   OUT p_booking_code VARCHAR(32),
-  OUT p_total_amount DECIMAL(15, 2)
+  OUT p_total_amount DECIMAL(15, 2),
+  OUT p_is_replay    TINYINT(1)
 )
-BEGIN
+proc: BEGIN
   DECLARE v_nights            INT DEFAULT 0;
   DECLARE v_user_status       VARCHAR(20);
   DECLARE v_capacity          INT UNSIGNED;
@@ -194,6 +207,7 @@ BEGIN
   DECLARE v_open_nights       INT DEFAULT 0;
   DECLARE v_room_total        DECIMAL(15, 2) DEFAULT 0.00;
   DECLARE v_done              TINYINT(1) DEFAULT 0;
+  DECLARE v_same_request      TINYINT(1);
 
   DECLARE cur_rooms CURSOR FOR
     SELECT r.id
@@ -212,6 +226,43 @@ BEGIN
   SET p_booking_id   = NULL;
   SET p_booking_code = NULL;
   SET p_total_amount = NULL;
+  SET p_is_replay    = 0;
+  SET p_idempotency_key = NULLIF(TRIM(p_idempotency_key), '');
+
+  START TRANSACTION;
+
+  -- Verify active guest account. The lock also queues the guest's own requests.
+  SELECT u.status INTO v_user_status
+  FROM users u
+  WHERE u.id = p_user_id
+  FOR UPDATE;
+
+  IF v_user_status IS NULL OR v_user_status <> 'ACTIVE' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'USER_NOT_ACTIVE: Guest account does not exist or is not ACTIVE.';
+  END IF;
+
+  -- Has this request been processed before?
+  IF p_idempotency_key IS NOT NULL THEN
+    SELECT b.id, b.booking_code, b.total_amount,
+           (b.room_type_id <=> p_room_type_id AND b.check_in <=> p_check_in
+            AND b.check_out <=> p_check_out AND b.guest_count <=> p_guest_count)
+    INTO p_booking_id, p_booking_code, p_total_amount, v_same_request
+    FROM bookings b
+    WHERE b.user_id = p_user_id
+      AND b.idempotency_key = p_idempotency_key;
+
+    IF v_same_request = 0 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'IDEMPOTENCY_KEY_REUSED: This key belongs to a different booking request.';
+    END IF;
+  END IF;
+
+  IF v_same_request = 1 THEN
+    SET p_is_replay = 1;
+    COMMIT;
+    LEAVE proc;
+  END IF;
 
   -- Basic input checks
   IF p_check_in IS NULL OR p_check_out IS NULL OR p_check_out <= p_check_in THEN
@@ -227,16 +278,6 @@ BEGIN
   IF p_guest_count IS NULL OR p_guest_count = 0 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INVALID_GUEST_COUNT: guest_count must be at least 1.';
-  END IF;
-
-  -- Verify active guest account
-  SELECT u.status INTO v_user_status
-  FROM users u
-  WHERE u.id = p_user_id;
-
-  IF v_user_status IS NULL OR v_user_status <> 'ACTIVE' THEN
-    SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'USER_NOT_ACTIVE: Guest account does not exist or is not ACTIVE.';
   END IF;
 
   -- Verify active property & capacity
@@ -263,8 +304,6 @@ BEGIN
 
   SET v_nights = DATEDIFF(p_check_out, p_check_in);
   SET @current_user_id = p_user_id;
-
-  START TRANSACTION;
 
   -- Scan candidate rooms in ascending PK order and lock their night rows
   SET v_done = 0;
@@ -307,10 +346,10 @@ BEGIN
   );
 
   INSERT INTO bookings (
-    booking_code, user_id, room_type_id, check_in, check_out,
+    booking_code, idempotency_key, user_id, room_type_id, check_in, check_out,
     guest_count, status, total_amount, hold_expires_at
   ) VALUES (
-    p_booking_code, p_user_id, p_room_type_id, p_check_in, p_check_out,
+    p_booking_code, p_idempotency_key, p_user_id, p_room_type_id, p_check_in, p_check_out,
     p_guest_count, 'PENDING_PAYMENT', p_total_amount, DATE_ADD(NOW(), INTERVAL 15 MINUTE)
   );
 
@@ -1329,6 +1368,187 @@ BEGIN
   END IF;
 
   COMMIT;
+END$$
+
+-- -----------------------------------------------------------------------------
+-- sp_delete_room_type (FR2)
+--   Deletes an unused room type. A type with rooms or bookings is protected by
+--   the RESTRICT foreign keys, reported here as ROOM_TYPE_IN_USE.
+-- -----------------------------------------------------------------------------
+CREATE PROCEDURE sp_delete_room_type(
+  IN p_room_type_id BIGINT UNSIGNED,
+  IN p_host_id      BIGINT UNSIGNED
+)
+BEGIN
+  DECLARE v_actor_role VARCHAR(20);
+  DECLARE v_owner_id   BIGINT UNSIGNED;
+
+  -- 1451 = the row is still referenced
+  DECLARE EXIT HANDLER FOR 1451
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'ROOM_TYPE_IN_USE: This room type still has rooms or bookings.';
+
+  SELECT u.role INTO v_actor_role
+  FROM users u
+  WHERE u.id = p_host_id AND u.status = 'ACTIVE';
+
+  SELECT p.host_id INTO v_owner_id
+  FROM room_types rt
+  JOIN properties p ON p.id = rt.property_id
+  WHERE rt.id = p_room_type_id;
+
+  IF v_owner_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'ROOM_TYPE_NOT_FOUND: Room type does not exist.';
+  END IF;
+
+  IF v_actor_role IS NULL OR (v_actor_role <> 'ADMIN' AND v_owner_id <> p_host_id) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Host can only delete room types in their own properties.';
+  END IF;
+
+  DELETE FROM room_types WHERE id = p_room_type_id;
+END$$
+
+-- -----------------------------------------------------------------------------
+-- sp_update_room (FR2)
+--   Changes the door number of a room.
+-- -----------------------------------------------------------------------------
+CREATE PROCEDURE sp_update_room(
+  IN p_room_id     BIGINT UNSIGNED,
+  IN p_host_id     BIGINT UNSIGNED,
+  IN p_room_number VARCHAR(30)
+)
+BEGIN
+  DECLARE v_actor_role VARCHAR(20);
+  DECLARE v_owner_id   BIGINT UNSIGNED;
+
+  SELECT u.role INTO v_actor_role
+  FROM users u
+  WHERE u.id = p_host_id AND u.status = 'ACTIVE';
+
+  SELECT p.host_id INTO v_owner_id
+  FROM rooms r
+  JOIN properties p ON p.id = r.property_id
+  WHERE r.id = p_room_id;
+
+  IF v_owner_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'ROOM_NOT_FOUND: Room does not exist.';
+  END IF;
+
+  IF v_actor_role IS NULL OR (v_actor_role <> 'ADMIN' AND v_owner_id <> p_host_id) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Host can only manage rooms in their own properties.';
+  END IF;
+
+  UPDATE rooms SET room_number = TRIM(p_room_number) WHERE id = p_room_id;
+END$$
+
+-- -----------------------------------------------------------------------------
+-- sp_delete_room (FR2)
+--   Deletes a room that was never booked, together with its inventory rows
+--   (CASCADE). A room with booking history is protected (RESTRICT); close it
+--   with sp_set_room_closed instead.
+-- -----------------------------------------------------------------------------
+CREATE PROCEDURE sp_delete_room(
+  IN p_room_id BIGINT UNSIGNED,
+  IN p_host_id BIGINT UNSIGNED
+)
+BEGIN
+  DECLARE v_actor_role VARCHAR(20);
+  DECLARE v_owner_id   BIGINT UNSIGNED;
+
+  DECLARE EXIT HANDLER FOR 1451
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'ROOM_IN_USE: This room has booking history. Close its dates instead.';
+
+  SELECT u.role INTO v_actor_role
+  FROM users u
+  WHERE u.id = p_host_id AND u.status = 'ACTIVE';
+
+  SELECT p.host_id INTO v_owner_id
+  FROM rooms r
+  JOIN properties p ON p.id = r.property_id
+  WHERE r.id = p_room_id;
+
+  IF v_owner_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'ROOM_NOT_FOUND: Room does not exist.';
+  END IF;
+
+  IF v_actor_role IS NULL OR (v_actor_role <> 'ADMIN' AND v_owner_id <> p_host_id) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Host can only manage rooms in their own properties.';
+  END IF;
+
+  DELETE FROM rooms WHERE id = p_room_id;
+END$$
+
+-- -----------------------------------------------------------------------------
+-- sp_upsert_amenity (FR2)
+--   ADMIN creates (p_amenity_id IS NULL) or edits an amenity. The list is shared
+--   by all properties, so hosts can only attach amenities, not change them.
+-- -----------------------------------------------------------------------------
+CREATE PROCEDURE sp_upsert_amenity(
+  IN  p_amenity_id     BIGINT UNSIGNED,
+  IN  p_admin_id       BIGINT UNSIGNED,
+  IN  p_code           VARCHAR(50),
+  IN  p_name           VARCHAR(100),
+  IN  p_icon           VARCHAR(50),
+  OUT p_out_amenity_id BIGINT UNSIGNED
+)
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM users WHERE id = p_admin_id AND role = 'ADMIN' AND status = 'ACTIVE'
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Only an ADMIN can change the amenity list.';
+  END IF;
+
+  IF p_amenity_id IS NULL THEN
+    INSERT INTO amenities (code, name, icon) VALUES (TRIM(p_code), TRIM(p_name), p_icon);
+    SET p_out_amenity_id = LAST_INSERT_ID();
+  ELSE
+    IF NOT EXISTS (SELECT 1 FROM amenities WHERE id = p_amenity_id) THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'AMENITY_NOT_FOUND: Amenity does not exist.';
+    END IF;
+    UPDATE amenities
+    SET code = COALESCE(NULLIF(TRIM(p_code), ''), code),
+        name = COALESCE(NULLIF(TRIM(p_name), ''), name),
+        icon = COALESCE(p_icon, icon)
+    WHERE id = p_amenity_id;
+    SET p_out_amenity_id = p_amenity_id;
+  END IF;
+END$$
+
+-- -----------------------------------------------------------------------------
+-- sp_delete_amenity (FR2)
+--   ADMIN deletes an amenity that no property uses (RESTRICT otherwise).
+-- -----------------------------------------------------------------------------
+CREATE PROCEDURE sp_delete_amenity(
+  IN p_amenity_id BIGINT UNSIGNED,
+  IN p_admin_id   BIGINT UNSIGNED
+)
+BEGIN
+  DECLARE EXIT HANDLER FOR 1451
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'AMENITY_IN_USE: At least one property still uses this amenity.';
+
+  IF NOT EXISTS (
+    SELECT 1 FROM users WHERE id = p_admin_id AND role = 'ADMIN' AND status = 'ACTIVE'
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'UNAUTHORIZED: Only an ADMIN can change the amenity list.';
+  END IF;
+
+  DELETE FROM amenities WHERE id = p_amenity_id;
+
+  IF ROW_COUNT() = 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'AMENITY_NOT_FOUND: Amenity does not exist.';
+  END IF;
 END$$
 
 -- -----------------------------------------------------------------------------

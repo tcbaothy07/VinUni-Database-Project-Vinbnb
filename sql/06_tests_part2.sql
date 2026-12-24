@@ -70,7 +70,7 @@ BEGIN
   -- T3: sp_create_booking reserves last room (Entire Pine House) & writes outbox
   -- ===========================================================================
   SELECT COUNT(*) INTO v_outbox_before FROM outbox_events;
-  CALL sp_create_booking(5, 7, v_d1, v_d2, 4, v_booking_id, v_booking_code, v_total_amount);
+  CALL sp_create_booking(5, 7, v_d1, v_d2, 4, NULL, v_booking_id, v_booking_code, v_total_amount, @is_replay);
   SELECT COUNT(*) INTO v_outbox_after FROM outbox_events;
 
   INSERT INTO tmp_test_results (test_name, result, detail)
@@ -93,7 +93,7 @@ BEGIN
       GET DIAGNOSTICS CONDITION 1 v_err_msg = MESSAGE_TEXT;
       SET v_test_failed = 1;
     END;
-    CALL sp_create_booking(6, 7, v_d1, v_d2, 2, v_booking_id_2, v_booking_code_2, v_total_amount_2);
+    CALL sp_create_booking(6, 7, v_d1, v_d2, 2, NULL, v_booking_id_2, v_booking_code_2, v_total_amount_2, @is_replay);
   END;
   SELECT COUNT(*) INTO v_outbox_after FROM outbox_events;
 
@@ -205,7 +205,7 @@ BEGIN
   -- T11: sp_expire_holds expires an overdue PENDING_PAYMENT hold & releases nights
   --      (Note: seeded booking #20 may already be expired by ev_expire_holds!)
   -- ===========================================================================
-  CALL sp_create_booking(6, 7, DATE_ADD(CURDATE(), INTERVAL 70 DAY), DATE_ADD(CURDATE(), INTERVAL 72 DAY), 2, v_booking_id_2, v_booking_code_2, v_total_amount_2);
+  CALL sp_create_booking(6, 7, DATE_ADD(CURDATE(), INTERVAL 70 DAY), DATE_ADD(CURDATE(), INTERVAL 72 DAY), 2, NULL, v_booking_id_2, v_booking_code_2, v_total_amount_2, @is_replay);
   UPDATE bookings SET hold_expires_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = v_booking_id_2;
   CALL sp_expire_holds(v_expired_count);
   SELECT COUNT(*) INTO v_count_check
@@ -268,6 +268,43 @@ BEGIN
     IF(v_count_check > 0, 'PASS', 'FAIL'),
     CONCAT('total_rows_across_views=', v_count_check)
   );
+
+  -- ===========================================================================
+  -- T15: A repeated request with the same idempotency key returns the first booking
+  -- ===========================================================================
+  CALL sp_create_booking(6, 1, DATE_ADD(CURDATE(), INTERVAL 200 DAY), DATE_ADD(CURDATE(), INTERVAL 202 DAY), 1,
+                         'part2-test-key', v_booking_id, v_booking_code, v_total_amount, @is_replay_1);
+  CALL sp_create_booking(6, 1, DATE_ADD(CURDATE(), INTERVAL 200 DAY), DATE_ADD(CURDATE(), INTERVAL 202 DAY), 1,
+                         'part2-test-key', v_booking_id_2, v_booking_code_2, v_total_amount_2, @is_replay_2);
+  SELECT COUNT(*) INTO v_count_check
+  FROM bookings WHERE user_id = 6 AND idempotency_key = 'part2-test-key';
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T15: same idempotency key creates only one booking',
+    IF(v_booking_id = v_booking_id_2 AND v_booking_code = v_booking_code_2
+       AND @is_replay_1 = 0 AND @is_replay_2 = 1 AND v_count_check = 1, 'PASS', 'FAIL'),
+    CONCAT('first=', v_booking_id, ', second=', v_booking_id_2, ', rows=', v_count_check)
+  );
+
+  -- ===========================================================================
+  -- T16: The same key with other booking details is rejected
+  -- ===========================================================================
+  SET @reuse_error = 'accepted';
+  BEGIN
+    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
+      GET DIAGNOSTICS CONDITION 1 @reuse_error = MESSAGE_TEXT;
+    CALL sp_create_booking(6, 1, DATE_ADD(CURDATE(), INTERVAL 200 DAY), DATE_ADD(CURDATE(), INTERVAL 203 DAY), 1,
+                           'part2-test-key', v_booking_id_2, v_booking_code_2, v_total_amount_2, @is_replay_2);
+  END;
+
+  INSERT INTO tmp_test_results (test_name, result, detail)
+  VALUES (
+    'T16: idempotency key cannot be reused for another booking',
+    IF(@reuse_error LIKE 'IDEMPOTENCY_KEY_REUSED%', 'PASS', 'FAIL'),
+    LEFT(@reuse_error, 100)
+  );
+  CALL sp_cancel_booking(v_booking_id, 6, 'part 2 test clean-up');
 
   -- Print final summary table
   SELECT * FROM tmp_test_results ORDER BY test_no ASC;
