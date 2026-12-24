@@ -1,0 +1,2277 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=22mm,top=24mm,bottom=24mm]{geometry}
+\usepackage{fontspec}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{pdflscape}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{upquote}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[title]{appendix}
+\usepackage[
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  citecolor=accent,
+  bookmarks=true,
+  bookmarksnumbered=true
+]{hyperref}
+
+\definecolor{ink}{HTML}{1E222B}
+\definecolor{muted}{HTML}{555E6F}
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{codebg}{HTML}{F7F8FA}
+\definecolor{rulegray}{HTML}{CFD4DC}
+\definecolor{sqlstr}{HTML}{9E3316}
+\definecolor{sqlcom}{HTML}{667080}
+
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{8pt}
+\setlength{\headheight}{14pt}
+\renewcommand{\arraystretch}{1.18}
+\setlist{nosep,topsep=3pt,itemsep=2pt,leftmargin=1.6em}
+
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{muted}Vinbnb Design Document}
+\fancyhead[R]{\footnotesize\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[C]{\footnotesize\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\code}[1]{{\ttfamily #1}}
+\pdfstringdefDisableCommands{\def\code#1{#1}}
+\newcommand{\dicthead}[1]{\noindent\textbf{\ttfamily\normalsize #1}\par\vspace{3pt}}
+
+\lstdefinestyle{vinbnbsql}{
+  language=SQL,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{accent}\bfseries,
+  commentstyle=\color{sqlcom}\itshape,
+  stringstyle=\color{sqlstr},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{rulegray},
+  framerule=0.4pt,
+  xleftmargin=3pt,
+  xrightmargin=3pt,
+  aboveskip=6pt,
+  belowskip=8pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  literate={—}{{---}}1 {–}{{--}}1 {→}{{$\rightarrow$}}1
+}
+\lstset{style=vinbnbsql}
+
+\hypersetup{
+  pdftitle={Vinbnb Design Document},
+  pdfauthor={Vu Hoang Tue Anh, Nguyen Tan Phuc, Tran Cao Bao Thy, Nguyen Thi Quynh Trang},
+  pdfsubject={COMP3030 Databases and Database Systems}
+}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{18mm}
+{\small\textsc{VinUniversity}\hfill\textsc{COMP3030 Databases and Database Systems}\par}
+\vspace{2mm}
+{\color{rulegray}\hrule height 0.6pt}
+
+\vspace{26mm}
+{\fontsize{34}{40}\selectfont\bfseries Vinbnb\par}
+\vspace{4mm}
+{\Large\color{muted}Design document: hotel booking and property management database\par}
+
+\vspace{20mm}
+\begin{tabular}{@{}p{70mm}l@{}}
+\toprule
+\textbf{Team member} & \textbf{Student ID} \\
+\midrule
+Vu Hoang Tue Anh & V202401619 \\
+Nguyen Tan Phuc & V202502033 \\
+Tran Cao Bao Thy & V202502523 \\
+Nguyen Thi Quynh Trang & V202502665 \\
+\bottomrule
+\end{tabular}
+
+\vfill
+{\color{rulegray}\hrule height 0.6pt}
+\vspace{4mm}
+{\small\color{muted}
+COMP3030 Databases and Database Systems, Fall 2026\\
+VinUniversity, December 25, 2026\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\pagenumbering{roman}
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+
+\section{Overview}
+
+Vinbnb is a booking and property management system for small hotels and homestays. Hosts manage properties, rooms, nightly prices and closed dates. Guests search for a room, hold it for 15 minutes, pay (simulated), and review the stay afterwards.
+
+One question shapes the whole database: \textbf{how can many guests compete for the last room without it being sold twice?} The answer is a table with one row per physical room per night. Booking a stay means locking and updating those rows inside one transaction.
+
+This document covers the database design and the project plan. It matches the scripts in the \code{sql/\allowbreak{}} folder of the repository, which were run on MySQL 8.4 before this document was built.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Database & MySQL 8.4, InnoDB, \code{utf8mb4} \\
+Size of the design & 15 tables, 108 columns, 14 foreign keys, 17 CHECK constraints, 10 views \\
+Repository & \url{https://github.com/tcbaothy07/VinUni-Database-Project-Vinbnb} \\
+Schema script & \code{sql/\allowbreak{}01\_\allowbreak{}schema.\allowbreak{}sql} (reproduced in Appendix B) \\
+\end{xltabular}
+\endgroup
+
+\section{Requirements}
+
+\subsection{Actors}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Actor} & \textbf{What they do} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Actor} & \textbf{What they do} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Guest & Searches, books, pays (simulated), cancels, and reviews completed stays \\
+Host / Staff & Manages their own properties, room types, rooms, prices and closed dates \\
+Admin & Manages users and roles, reads the audit log and system-wide reports \\
+Analyst & Reads the reporting views only \\
+\end{xltabular}
+\endgroup
+
+\subsection{Functional requirements}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}l>{\hsize=0.546\hsize\raggedright\arraybackslash}X>{\hsize=1.550\hsize\raggedright\arraybackslash}X>{\hsize=0.904\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Area} & \textbf{What the system does} & \textbf{Main tables} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Area} & \textbf{What the system does} & \textbf{Main tables} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+FR1 & Authentication and roles & Register, log in, log out. Each user has one role: GUEST, HOST or ADMIN. Hosts manage only their own properties. & \code{users}, \code{properties} \\
+FR2 & Catalog management & Create, read, update, delete, search, filter, sort and paginate properties, room types, rooms and amenities & \code{properties}, \code{room\_\allowbreak{}types}, \code{rooms}, \code{amenities}, \code{property\_\allowbreak{}amenities} \\
+FR3 & Inventory and pricing & Generate 365 days of availability per room, set nightly prices, close dates for maintenance & \code{room\_\allowbreak{}availability} \\
+FR4 & Booking & Search by city, dates and guests; 15-minute hold; simulated payment; automatic expiry; a repeated click never books twice; no cancellation from the check-in day & \code{bookings}, \code{booking\_\allowbreak{}nights}, \code{room\_\allowbreak{}availability}, \code{payments} \\
+FR5 & Reviews & A guest can review only their own completed stay, once & \code{reviews} \\
+FR6 & Analytics & Daily, monthly and annual revenue, occupancy, average daily rate (ADR), cancellation rate, top properties & \code{daily\_\allowbreak{}property\_\allowbreak{}stats}, 7 reporting views \\
+FR7 & Audit & Changes to bookings, payments, prices and user roles are logged with who, when, old and new values & \code{audit\_\allowbreak{}logs} \\
+FR8 & Event pipeline & Booking and payment events go to an outbox, are captured by Debezium, sent to Kafka, and take effect once & \code{outbox\_\allowbreak{}events}, \code{consumer\_\allowbreak{}inbox} \\
+\end{xltabular}
+\endgroup
+
+\subsection{Non-functional requirements}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Quality} & \textbf{How it is measured} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Quality} & \textbf{How it is measured} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+NFR1 & Consistency & 50 parallel requests for the last room give exactly 1 success \\
+NFR2 & Security & Allow/deny test matrix per MySQL account; SQL injection tests \\
+NFR3 & Performance & \code{EXPLAIN ANALYZE} and timings before and after tuning on about 700,000 inventory rows \\
+NFR4 & Integrity & A test for every constraint, foreign key and trigger \\
+NFR5 & Reproducibility & Fresh clone, \code{docker compose up}, numbered SQL scripts \\
+NFR6 & Usability & Guest, host and admin flows work in a web browser \\
+NFR7 & Event reliability & A rollback leaves no event; a replayed event is processed once \\
+\end{xltabular}
+\endgroup
+
+\begin{landscape}
+
+\section{Entity-relationship model}
+
+\subsection{Conceptual ERD}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.68\textwidth,keepaspectratio]{png/01-er-overview.png}
+\captionof{figure}{Conceptual ERD: ten core entities and their twelve relationships.}
+\end{center}
+
+\end{landscape}
+
+\subsection{Entities}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.626\hsize\raggedright\arraybackslash}X>{\hsize=1.238\hsize\raggedright\arraybackslash}X>{\hsize=1.136\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Entity} & \textbf{What one row means} & \textbf{Candidate keys} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Entity} & \textbf{What one row means} & \textbf{Candidate keys} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{users} & One account, with exactly one role & \code{id}; \code{email} \\
+\code{properties} & One hotel or homestay owned by a host & \code{id} \\
+\code{amenities} & One facility in the shared list, such as Wi-Fi & \code{id}; \code{code}; \code{name} \\
+\code{property\_\allowbreak{}amenities} & One property has one amenity & (\code{property\_\allowbreak{}id}, \code{amenity\_\allowbreak{}id}) \\
+\code{room\_\allowbreak{}types} & One category of room inside a property, with capacity and base price & \code{id}; (\code{property\_\allowbreak{}id}, \code{name}) \\
+\code{rooms} & One physical room with a door number & \code{id}; (\code{property\_\allowbreak{}id}, \code{room\_\allowbreak{}number}) \\
+\code{room\_\allowbreak{}availability} & One physical room on one night: its price and whether it can be sold & (\code{room\_\allowbreak{}id}, \code{stay\_\allowbreak{}date}) \\
+\code{bookings} & One reservation by one guest for one room type and one date range & \code{id}; \code{booking\_\allowbreak{}code}; (\code{user\_\allowbreak{}id}, \code{idempotency\_\allowbreak{}key}) when present \\
+\code{booking\_\allowbreak{}nights} & One night of a booking: which room, and the price agreed at that time & (\code{booking\_\allowbreak{}id}, \code{stay\_\allowbreak{}date}) \\
+\code{payments} & One payment attempt, successful or not & \code{id}; \code{transaction\_\allowbreak{}ref} when present \\
+\code{reviews} & The review of one completed booking & \code{id}; \code{booking\_\allowbreak{}id} \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Totals of one property on one day, for dashboards & (\code{property\_\allowbreak{}id}, \code{stat\_\allowbreak{}date}) \\
+\code{audit\_\allowbreak{}logs} & One recorded change to one row & \code{id} (stored key adds \code{changed\_\allowbreak{}at}) \\
+\code{outbox\_\allowbreak{}events} & One business event waiting to be published & \code{event\_\allowbreak{}id}; (\code{aggregate\_\allowbreak{}type}, \code{aggregate\_\allowbreak{}id}, \code{aggregate\_\allowbreak{}version}) \\
+\code{consumer\_\allowbreak{}inbox} & One event already handled by one consumer & (\code{consumer\_\allowbreak{}name}, \code{event\_\allowbreak{}id}) \\
+\end{xltabular}
+\endgroup
+
+\subsection{Relationships}
+
+\code{RESTRICT} protects history: the parent cannot be deleted while children exist. \code{CASCADE} is used only for rows that mean nothing without their parent. Every foreign key keeps the default \code{ON UPDATE NO ACTION}, because surrogate keys never change.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}l>{\hsize=0.776\hsize\raggedright\arraybackslash}Xl>{\hsize=0.811\hsize\raggedright\arraybackslash}X>{\hsize=1.413\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{\#} & \textbf{Relationship} & \textbf{Cardinality} & \textbf{ON DELETE} & \textbf{Business reason} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Relationship} & \textbf{Cardinality} & \textbf{ON DELETE} & \textbf{Business reason} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & \code{users} hosts \code{properties} & 1 to 0..N & RESTRICT & A property has one responsible host. A host account with listings is blocked, not deleted. \\
+2 & \code{users} makes \code{bookings} & 1 to 0..N & RESTRICT & A booking belongs to one guest. Booking history must keep its owner. \\
+3 & \code{properties} has \code{amenities} & M to N & CASCADE from the property, RESTRICT from the amenity & A property has many amenities, and Wi-Fi exists in many properties. Removing a property removes its links. An amenity in use cannot be removed. \\
+4 & \code{properties} offers \code{room\_\allowbreak{}types} & 1 to 0..N & CASCADE & ``Deluxe'' in one hotel is not ``Deluxe'' in another, so a type belongs to one property. \\
+5 & \code{room\_\allowbreak{}types} groups \code{rooms} & 1 to 0..N & RESTRICT & Several physical rooms share one description and base price. \\
+6 & \code{room\_\allowbreak{}types} is sold as \code{bookings} & 1 to 0..N & RESTRICT & The guest chooses a type; the system assigns the room. \\
+7 & \code{rooms} opens \code{room\_\allowbreak{}availability} & 1 to 0..N & CASCADE & Inventory rows are generated from the room and have no meaning without it. \\
+8 & \code{bookings} holds \code{room\_\allowbreak{}availability} & 0..1 to 0..N & RESTRICT & A room-night has no booking or one booking, never two. A cancelled booking holds none. \\
+9 & \code{bookings} is priced by \code{booking\_\allowbreak{}nights} & 1 to 1..N & RESTRICT & A stay has at least one night. This is the financial record. \\
+10 & \code{rooms} is used in \code{booking\_\allowbreak{}nights} & 1 to 0..N & RESTRICT & A room that was ever booked stays in the database. \\
+11 & \code{bookings} is paid by \code{payments} & 1 to 0..N & RESTRICT & A payment can fail and be tried again, so there can be many attempts. \\
+12 & \code{bookings} is reviewed in \code{reviews} & 1 to 0..1 & RESTRICT & One stay gives at most one review, enforced by \code{uq\_\allowbreak{}reviews\_\allowbreak{}booking}. \\
+13 & \code{properties} is summarised in \code{daily\_\allowbreak{}property\_\allowbreak{}stats} & 1 to 0..N & CASCADE & The statistics can be calculated again at any time. \\
+\end{xltabular}
+\endgroup
+
+Deleting a property therefore cascades to its room types, but stops as soon as it meets a room or a booking. \code{sp\_\allowbreak{}delete\_\allowbreak{}property} handles both cases: a property with bookings becomes \code{INACTIVE}; one without bookings is deleted with its rooms.
+
+The minimum of one night in relationship 9 cannot be expressed with a foreign key. \code{sp\_\allowbreak{}create\_\allowbreak{}booking} guarantees it by writing the booking and its nights in one transaction.
+
+\section{Physical schema by domain}
+
+Figures 2 to 5 on the next pages show every column of every table. They are generated from the live database (\code{information\_\allowbreak{}schema}), so they match the DDL in Appendix B.
+
+\subsection{Catalog (Figure 2)}
+
+The foreign key from \code{rooms} to \code{room\_\allowbreak{}types} uses two columns, (\code{room\_\allowbreak{}type\_\allowbreak{}id}, \code{property\_\allowbreak{}id}). With a single-column key, a room in Hotel A could point to a room type of Hotel B. With the composite key, MySQL rejects that row.
+
+\subsection{Accounts, bookings and payments (Figure 3)}
+
+\begin{itemize}
+  \item \code{email} uses the collation \code{utf8mb4\_\allowbreak{}0900\_\allowbreak{}ai\_\allowbreak{}ci}, so \code{Lan@example.\allowbreak{}com} and \code{lan@example.\allowbreak{}com} count as the same account.
+  \item \code{password\_\allowbreak{}hash} holds a bcrypt hash. \code{phone\_\allowbreak{}encrypted} holds a random 16-byte IV followed by AES-256-CBC ciphertext, which is why it is \code{VARBINARY}.
+  \item \code{event\_\allowbreak{}version} increases on every status change and becomes the version of the event in the outbox.
+\end{itemize}
+
+\subsection{Room-night inventory (Figure 4)}
+
+The two tables look similar but answer different questions:
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.770\hsize\raggedright\arraybackslash}X>{\hsize=1.151\hsize\raggedright\arraybackslash}X>{\hsize=1.079\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{\code{room\_\allowbreak{}availability}} & \textbf{\code{booking\_\allowbreak{}nights}} \\
+\midrule
+\endfirsthead
+\toprule
+ & \textbf{\code{room\_\allowbreak{}availability}} & \textbf{\code{booking\_\allowbreak{}nights}} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Question & Can this room be sold on this night, and for how much? & What did this guest agree to pay for this night? \\
+Changes & Yes: price, status, booking & Never after the booking is created \\
+After a cancellation & The row returns to \code{OPEN} & The row stays as history \\
+Same room and night twice? & Impossible (primary key) & Possible, after a cancellation and a new booking \\
+\end{xltabular}
+\endgroup
+
+\subsection{Events, audit and reporting (Figure 5)}
+
+\code{audit\_\allowbreak{}logs}, \code{outbox\_\allowbreak{}events} and \code{consumer\_\allowbreak{}inbox} have no foreign keys. They describe rows of many tables, and they must survive when those rows change. \code{consumer\_\allowbreak{}inbox.\allowbreak{}event\_\allowbreak{}id} has no foreign key to \code{outbox\_\allowbreak{}events}, because old outbox rows may be deleted while the inbox must still remember that the event was processed.
+
+\begin{landscape}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.82\textwidth,keepaspectratio]{png/02-schema-catalog.png}
+\captionof{figure}{Catalog: properties, amenities, room types and rooms.}
+\end{center}
+
+\end{landscape}
+
+\begin{landscape}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.82\textwidth,keepaspectratio]{png/03-schema-booking.png}
+\captionof{figure}{Accounts, bookings, payments and reviews.}
+\end{center}
+
+\end{landscape}
+
+\begin{landscape}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.82\textwidth,keepaspectratio]{png/04-schema-inventory.png}
+\captionof{figure}{Inventory: the current state and the price history of each room-night.}
+\end{center}
+
+\end{landscape}
+
+\begin{landscape}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.82\textwidth,keepaspectratio]{png/05-schema-events.png}
+\captionof{figure}{Supporting tables: outbox, inbox, audit log and daily statistics.}
+\end{center}
+
+\end{landscape}
+
+\section{Business rules}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{png/06-booking-state.png}
+\caption{Booking status and its effect on the room-nights.}
+\end{figure}
+
+Rules are enforced at the lowest level that can express them. A CHECK or a key cannot be bypassed by any program; a procedure can only protect the callers that use it.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.171\hsize\raggedright\arraybackslash}X>{\hsize=1.201\hsize\raggedright\arraybackslash}X>{\hsize=0.628\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Rule} & \textbf{Enforced by} & \textbf{Level} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Rule} & \textbf{Enforced by} & \textbf{Level} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+A room-night is sold to at most one booking & \code{room\_\allowbreak{}availability} primary key with a single \code{booking\_\allowbreak{}id}, plus row locks in \code{sp\_\allowbreak{}create\_\allowbreak{}booking} & Key and transaction \\
+A held or booked night always has a booking; an open or closed night never has one & \code{chk\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking\_\allowbreak{}status} & CHECK \\
+A booking uses one room per night & \code{booking\_\allowbreak{}nights} primary key (\code{booking\_\allowbreak{}id}, \code{stay\_\allowbreak{}date}) & Key \\
+Check-out is after check-in & \code{chk\_\allowbreak{}bookings\_\allowbreak{}dates} & CHECK \\
+A pending booking always has an expiry time, so no room is held forever & \code{chk\_\allowbreak{}bookings\_\allowbreak{}pending\_\allowbreak{}hold} & CHECK \\
+A booking is paid at most once, but may fail many times & \code{uq\_\allowbreak{}payments\_\allowbreak{}one\_\allowbreak{}settled} & Unique index \\
+One request creates at most one booking, even when it is sent twice & \code{uq\_\allowbreak{}bookings\_\allowbreak{}user\_\allowbreak{}idempotency}, and a lock on the guest's \code{users} row in \code{sp\_\allowbreak{}create\_\allowbreak{}booking} & Unique index and transaction \\
+A settled payment has a payment time & \code{chk\_\allowbreak{}payments\_\allowbreak{}paid\_\allowbreak{}at} & CHECK \\
+A room cannot use another property's room type & Composite foreign key & Foreign key \\
+A stay has at most one review, rated 1 to 5 & \code{uq\_\allowbreak{}reviews\_\allowbreak{}booking}, \code{chk\_\allowbreak{}reviews\_\allowbreak{}rating} & Key and CHECK \\
+Only a completed stay can be reviewed & \code{trg\_\allowbreak{}reviews\_\allowbreak{}before\_\allowbreak{}insert} & Trigger \\
+Only the transitions in the status figure are allowed & \code{trg\_\allowbreak{}bookings\_\allowbreak{}before\_\allowbreak{}update} & Trigger \\
+No cancellation of a confirmed booking from the check-in day & The same trigger, and \code{sp\_\allowbreak{}cancel\_\allowbreak{}booking} & Trigger \\
+Guests fit the room, the payment equals the total, a host edits only their own property & Stored procedures & Procedure \\
+The nights of a booking use rooms of the booked type & \code{sp\_\allowbreak{}create\_\allowbreak{}booking} & Procedure \\
+\end{xltabular}
+\endgroup
+
+\subsection{How double booking is prevented}
+
+Example: a guest wants December 20 to 22, which is two nights.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}lll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Room} & \textbf{Dec 20} & \textbf{Dec 21} & \textbf{Bookable?} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Room} & \textbf{Dec 20} & \textbf{Dec 21} & \textbf{Bookable?} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Room A & OPEN & HELD & No, one night is missing \\
+Room B & OPEN & OPEN & Yes, the same room is open on every night \\
+\end{xltabular}
+\endgroup
+
+\begin{enumerate}
+  \item \code{sp\_\allowbreak{}create\_\allowbreak{}booking} goes through the rooms of the requested type in \code{id} order and locks the needed nights with \code{SELECT ... FOR UPDATE}. Every transaction takes the locks in the same order, which avoids deadlocks between competing bookings.
+  \item It picks the first room that is \code{OPEN} on every night, inserts the booking, and updates the rows to \code{HELD} with the condition \code{status = 'OPEN'}.
+  \item If the number of changed rows differs from the number of nights, everything is rolled back.
+  \item A second guest waits for the lock, then finds no open room and receives \code{ROOM\_\allowbreak{}UNAVAILABLE}.
+\end{enumerate}
+
+We tested this design with 50 guests booking the last room at the same time through the web API: 1 succeeded and 49 received \code{ROOM\_\allowbreak{}UNAVAILABLE}. The result is the same with and without Redis.
+
+\subsection{How a repeated request is handled}
+
+A guest may click ``Book'' twice, or the browser may repeat a request after a network error. The web application sends an \code{idempotency\_\allowbreak{}key}, a random text created once for each booking attempt.
+
+\begin{enumerate}
+  \item \code{sp\_\allowbreak{}create\_\allowbreak{}booking} first locks the guest's row in \code{users}, so two requests of the same guest run one after the other.
+  \item If a booking with this key exists and has the same room type, dates and number of guests, the procedure returns that booking and creates nothing.
+  \item If the details are different, it answers \code{IDEMPOTENCY\_\allowbreak{}KEY\_\allowbreak{}REUSED}.
+\end{enumerate}
+
+The unique index alone is not enough. For the last room, the second request would find no open room and answer \code{ROOM\_\allowbreak{}UNAVAILABLE}, although the first request had succeeded. The lock and the check before the room search prevent this. The key belongs to one guest, so two guests can use the same text. It is NULL for bookings created by SQL scripts.
+
+\section{Normalization to Third Normal Form}
+
+\subsection{Definitions used}
+
+\begin{itemize}
+  \item \textbf{1NF}: every value is atomic, there are no repeating groups, and each row has a key.
+  \item \textbf{2NF}: 1NF, and no non-key attribute depends on only part of a candidate key.
+  \item \textbf{3NF}: 2NF, and for every dependency X $\rightarrow$ A, either X is a superkey or A belongs to a candidate key.
+\end{itemize}
+
+\subsection{Worked example: from one booking sheet to 3NF}
+
+A hotel might keep bookings on one sheet. Braces mark repeating groups:
+
+\begin{quote}\small
+
+BOOKING\_\allowbreak{}SHEET (booking\_\allowbreak{}code, guest\_\allowbreak{}email, guest\_\allowbreak{}name, property\_\allowbreak{}id, property\_\allowbreak{}name, city, \{amenity\}, room\_\allowbreak{}type\_\allowbreak{}id, type\_\allowbreak{}name, capacity, check\_\allowbreak{}in, check\_\allowbreak{}out, status, \{stay\_\allowbreak{}date, room\_\allowbreak{}id, room\_\allowbreak{}number, price\}, \{payment\_\allowbreak{}ref, amount, payment\_\allowbreak{}status\}, rating, comment)
+
+\end{quote}
+
+\textbf{Step 1, 1NF.} We remove the repeating groups. Each night becomes one row. Payments and amenities are independent of the nights, so they get their own relations. Amenities are a fact about the property, so their key starts with property\_\allowbreak{}id.
+
+\begin{itemize}
+  \item BOOKING\_\allowbreak{}FLAT (\underline{booking\_\allowbreak{}code, stay\_\allowbreak{}date}, guest\_\allowbreak{}email, guest\_\allowbreak{}name, property\_\allowbreak{}id, property\_\allowbreak{}name, city, room\_\allowbreak{}type\_\allowbreak{}id, type\_\allowbreak{}name, capacity, check\_\allowbreak{}in, check\_\allowbreak{}out, status, rating, comment, room\_\allowbreak{}id, room\_\allowbreak{}number, price)
+  \item PAYMENT (\underline{payment\_\allowbreak{}ref}, booking\_\allowbreak{}code, amount, payment\_\allowbreak{}status)
+  \item PROPERTY\_\allowbreak{}AMENITY (\underline{property\_\allowbreak{}id, amenity\_\allowbreak{}id}) and AMENITY (\underline{amenity\_\allowbreak{}id}, name)
+\end{itemize}
+
+\textbf{Step 2, 2NF.} In BOOKING\_\allowbreak{}FLAT, most attributes depend on booking\_\allowbreak{}code alone, which is only part of the key: booking\_\allowbreak{}code $\rightarrow$ guest\_\allowbreak{}email, guest\_\allowbreak{}name, property\_\allowbreak{}id, property\_\allowbreak{}name, city, room\_\allowbreak{}type\_\allowbreak{}id, type\_\allowbreak{}name, capacity, check\_\allowbreak{}in, check\_\allowbreak{}out, status, rating, comment. We split the relation:
+
+\begin{itemize}
+  \item BOOKING (\underline{booking\_\allowbreak{}code}, guest\_\allowbreak{}email, guest\_\allowbreak{}name, property\_\allowbreak{}id, property\_\allowbreak{}name, city, room\_\allowbreak{}type\_\allowbreak{}id, type\_\allowbreak{}name, capacity, check\_\allowbreak{}in, check\_\allowbreak{}out, status, rating, comment)
+  \item BOOKING\_\allowbreak{}NIGHT (\underline{booking\_\allowbreak{}code, stay\_\allowbreak{}date}, room\_\allowbreak{}id, room\_\allowbreak{}number, price)
+\end{itemize}
+
+In BOOKING\_\allowbreak{}NIGHT, price depends on the whole key, because each night has its own price. room\_\allowbreak{}id also depends on the whole key, because the relation records the room used on that night. The current procedure assigns one room for the whole stay, but the design allows a guest to be moved to another room during the stay.
+
+\textbf{Step 3, 3NF.} We remove dependencies that pass through a non-key attribute.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+\textbf{Transitive dependency} & \textbf{Moved to} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Transitive dependency} & \textbf{Moved to} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+booking\_\allowbreak{}code $\rightarrow$ guest\_\allowbreak{}email $\rightarrow$ guest\_\allowbreak{}name & \code{users} \\
+booking\_\allowbreak{}code $\rightarrow$ room\_\allowbreak{}type\_\allowbreak{}id $\rightarrow$ type\_\allowbreak{}name, capacity, property\_\allowbreak{}id & \code{room\_\allowbreak{}types} \\
+room\_\allowbreak{}type\_\allowbreak{}id $\rightarrow$ property\_\allowbreak{}id $\rightarrow$ property\_\allowbreak{}name, city & \code{properties} \\
+(booking\_\allowbreak{}code, stay\_\allowbreak{}date) $\rightarrow$ room\_\allowbreak{}id $\rightarrow$ room\_\allowbreak{}number & \code{rooms} \\
+\end{xltabular}
+\endgroup
+
+\code{rating} and \code{comment} depend on the booking directly. They move to \code{reviews} because most bookings have no review, which would leave the columns NULL. Adding surrogate keys (\code{id}) gives the final tables.
+
+\subsection{Proof for every table}
+
+For each table we list the non-trivial functional dependencies. ``Other columns'' means every remaining column of the table.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.459\hsize\raggedright\arraybackslash}X>{\hsize=1.353\hsize\raggedright\arraybackslash}X>{\hsize=1.188\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Table} & \textbf{Functional dependencies} & \textbf{Why it is in 3NF} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Table} & \textbf{Functional dependencies} & \textbf{Why it is in 3NF} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{users} & id $\rightarrow$ other columns; email $\rightarrow$ other columns & Every determinant is a candidate key \\
+\code{properties} & id $\rightarrow$ other columns & Only one determinant, the key \\
+\code{amenities} & id, code and name each determine the other columns & Every determinant is a candidate key \\
+\code{property\_\allowbreak{}amenities} & None & All columns are the key \\
+\code{room\_\allowbreak{}types} & id $\rightarrow$ other columns; (property\_\allowbreak{}id, name) $\rightarrow$ other columns & Every determinant is a candidate key \\
+\code{rooms} & id $\rightarrow$ other columns; (property\_\allowbreak{}id, room\_\allowbreak{}number) $\rightarrow$ other columns; room\_\allowbreak{}type\_\allowbreak{}id $\rightarrow$ property\_\allowbreak{}id & See the note below \\
+\code{room\_\allowbreak{}availability} & (room\_\allowbreak{}id, stay\_\allowbreak{}date) $\rightarrow$ price, status, booking\_\allowbreak{}id, updated\_\allowbreak{}at & Full dependency on the key; see the redundancy table for \code{status} \\
+\code{bookings} & id $\rightarrow$ other columns; booking\_\allowbreak{}code $\rightarrow$ other columns; (user\_\allowbreak{}id, idempotency\_\allowbreak{}key) $\rightarrow$ other columns when not NULL; (check\_\allowbreak{}in, check\_\allowbreak{}out) $\rightarrow$ night\_\allowbreak{}count & 3NF for all stored facts; \code{night\_\allowbreak{}count} is a generated column \\
+\code{booking\_\allowbreak{}nights} & (booking\_\allowbreak{}id, stay\_\allowbreak{}date) $\rightarrow$ room\_\allowbreak{}id, price & Full dependency on the key \\
+\code{payments} & id $\rightarrow$ other columns; transaction\_\allowbreak{}ref $\rightarrow$ other columns when not NULL & Every determinant is a candidate key \\
+\code{reviews} & id $\rightarrow$ other columns; booking\_\allowbreak{}id $\rightarrow$ other columns & Every determinant is a candidate key \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & (property\_\allowbreak{}id, stat\_\allowbreak{}date) $\rightarrow$ all measures & Full dependency on the key; the table itself is derived \\
+\code{audit\_\allowbreak{}logs} & id $\rightarrow$ other columns & The candidate key is \code{id}. \code{changed\_\allowbreak{}at} is in the primary key only because MySQL requires the partition column there. \\
+\code{outbox\_\allowbreak{}events} & event\_\allowbreak{}id $\rightarrow$ other columns; (aggregate\_\allowbreak{}type, aggregate\_\allowbreak{}id, aggregate\_\allowbreak{}version) $\rightarrow$ other columns & Every determinant is a candidate key \\
+\code{consumer\_\allowbreak{}inbox} & (consumer\_\allowbreak{}name, event\_\allowbreak{}id) $\rightarrow$ processed\_\allowbreak{}at & Full dependency on the key \\
+\end{xltabular}
+\endgroup
+
+\textbf{Note on \code{rooms}.} The dependency room\_\allowbreak{}type\_\allowbreak{}id $\rightarrow$ property\_\allowbreak{}id has a left side that is not a superkey. The table is still in 3NF, because \code{property\_\allowbreak{}id} belongs to the candidate key (property\_\allowbreak{}id, room\_\allowbreak{}number). It is not in BCNF. We keep \code{property\_\allowbreak{}id} on purpose: without it, MySQL could not enforce that a room number is unique within a property. The usual risk is that the two columns disagree, and the composite foreign key makes that impossible.
+
+\subsection{Redundancy we keep on purpose}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.057\hsize\raggedright\arraybackslash}X>{\hsize=0.971\hsize\raggedright\arraybackslash}X>{\hsize=0.972\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Redundant data} & \textbf{Why we keep it} & \textbf{What keeps it correct} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Redundant data} & \textbf{Why we keep it} & \textbf{What keeps it correct} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{bookings.\allowbreak{}night\_\allowbreak{}count} & Used in procedures and lists & Generated by MySQL from the dates; it cannot be written \\
+\code{bookings.\allowbreak{}total\_\allowbreak{}amount} = sum of the night prices & It is the amount the guest agreed to; payment compares against it & Written once, in the same transaction as the nights \\
+\code{booking\_\allowbreak{}nights.\allowbreak{}price} = inventory price at booking time & It is a historical fact, and later price changes must not alter it & Never updated \\
+\code{payments.\allowbreak{}amount} & It records what was charged in that attempt & \code{sp\_\allowbreak{}confirm\_\allowbreak{}payment} requires it to equal the booking total \\
+\code{room\_\allowbreak{}availability.\allowbreak{}status} for held or booked nights follows the booking status & The lock, the search and the index need the status in the same row & \code{chk\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking\_\allowbreak{}status}, and one transaction for both tables \\
+\code{bookings.\allowbreak{}room\_\allowbreak{}type\_\allowbreak{}id} can be found through the assigned room & It records what the guest chose and paid for & \code{sp\_\allowbreak{}create\_\allowbreak{}booking} only assigns rooms of that type \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Dashboards read a small table instead of grouping every booking & Recalculated every night by \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} \\
+\end{xltabular}
+\endgroup
+
+\section{Data types, indexes, views and partitions}
+
+\subsection{Data types}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.666\hsize\raggedright\arraybackslash}X>{\hsize=1.334\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Choice} & \textbf{Reason} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Choice} & \textbf{Reason} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{BIGINT UNSIGNED AUTO\_\allowbreak{}INCREMENT} for keys & InnoDB stores rows in primary key order and copies the key into every index. A short, increasing key keeps inserts fast and indexes small. \\
+\code{DECIMAL(15,2)} for money & Exact arithmetic. All amounts are in VND, so there is no currency column. \\
+\code{DATE} for nights, \code{DATETIME} for moments & A night is a calendar date, not a point in time. \\
+\code{ENUM} for status and role & Only listed values are accepted, and a value takes one byte. \\
+\code{JSON} for \code{old\_\allowbreak{}data}, \code{new\_\allowbreak{}data}, \code{payload} & Their structure depends on the source table or event. They are never used in joins. \\
+\code{CHAR(36)} for \code{event\_\allowbreak{}id} & The UUID can be read directly by Debezium and in Kafka headers. \\
+\end{xltabular}
+\endgroup
+
+\subsection{Indexes}
+
+Every primary key and unique key is also an index. The table lists the additional indexes and the query each one serves.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.760\hsize\raggedright\arraybackslash}X>{\hsize=0.902\hsize\raggedright\arraybackslash}X>{\hsize=1.338\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Index} & \textbf{Columns} & \textbf{Query it serves} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Index} & \textbf{Columns} & \textbf{Query it serves} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{idx\_\allowbreak{}users\_\allowbreak{}role\_\allowbreak{}status} & role, status & Admin user list with filters \\
+\code{idx\_\allowbreak{}properties\_\allowbreak{}status\_\allowbreak{}city} & status, city & Catalog filtered by status and city \\
+\code{idx\_\allowbreak{}properties\_\allowbreak{}host} & host\_\allowbreak{}id & ``My properties''; foreign key \\
+\code{idx\_\allowbreak{}property\_\allowbreak{}amenities\_\allowbreak{}amenity} & amenity\_\allowbreak{}id & Properties with a given amenity; foreign key \\
+\code{idx\_\allowbreak{}room\_\allowbreak{}types\_\allowbreak{}price\_\allowbreak{}cap} & base\_\allowbreak{}price, capacity & Room types filtered by price and capacity. To be confirmed or dropped in Activity 4. \\
+\code{idx\_\allowbreak{}rooms\_\allowbreak{}type\_\allowbreak{}property} & room\_\allowbreak{}type\_\allowbreak{}id, property\_\allowbreak{}id & Candidate rooms of a type; composite foreign key \\
+\code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}date\_\allowbreak{}status} & stay\_\allowbreak{}date, status, room\_\allowbreak{}id & Search for open rooms in a date range \\
+\code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking} & booking\_\allowbreak{}id & Release or confirm the nights of a booking; foreign key \\
+\code{idx\_\allowbreak{}bookings\_\allowbreak{}user\_\allowbreak{}created} & user\_\allowbreak{}id, created\_\allowbreak{}at & ``My bookings'', newest first; foreign key \\
+\code{idx\_\allowbreak{}bookings\_\allowbreak{}status\_\allowbreak{}hold} & status, hold\_\allowbreak{}expires\_\allowbreak{}at & Find expired holds, every minute \\
+\code{idx\_\allowbreak{}bookings\_\allowbreak{}room\_\allowbreak{}type\_\allowbreak{}dates} & room\_\allowbreak{}type\_\allowbreak{}id, check\_\allowbreak{}in, check\_\allowbreak{}out, status & Bookings of a room type in a period; foreign key \\
+\code{idx\_\allowbreak{}bookings\_\allowbreak{}created\_\allowbreak{}status} & created\_\allowbreak{}at, status & Bookings by month and status \\
+\code{idx\_\allowbreak{}booking\_\allowbreak{}nights\_\allowbreak{}room\_\allowbreak{}date} & room\_\allowbreak{}id, stay\_\allowbreak{}date & History of a room; foreign key \\
+\code{idx\_\allowbreak{}booking\_\allowbreak{}nights\_\allowbreak{}stay\_\allowbreak{}date} & stay\_\allowbreak{}date, room\_\allowbreak{}id & Revenue in a date range \\
+\code{idx\_\allowbreak{}payments\_\allowbreak{}booking\_\allowbreak{}status} & booking\_\allowbreak{}id, status & Payments of a booking; foreign key \\
+\code{idx\_\allowbreak{}payments\_\allowbreak{}paid\_\allowbreak{}at} & paid\_\allowbreak{}at & Payments in a period \\
+\code{idx\_\allowbreak{}daily\_\allowbreak{}stats\_\allowbreak{}date} & stat\_\allowbreak{}date & System-wide statistics by day \\
+\code{idx\_\allowbreak{}audit\_\allowbreak{}table\_\allowbreak{}record} & table\_\allowbreak{}name, record\_\allowbreak{}id, changed\_\allowbreak{}at & History of one record \\
+\code{idx\_\allowbreak{}audit\_\allowbreak{}changed\_\allowbreak{}by} & changed\_\allowbreak{}by, changed\_\allowbreak{}at & Everything one user changed \\
+\code{idx\_\allowbreak{}outbox\_\allowbreak{}created\_\allowbreak{}at} & created\_\allowbreak{}at & Inspect or delete old events \\
+\code{idx\_\allowbreak{}consumer\_\allowbreak{}inbox\_\allowbreak{}processed} & processed\_\allowbreak{}at & Delete old inbox rows \\
+\end{xltabular}
+\endgroup
+
+We checked the most important ones with \code{EXPLAIN} on the sample data:
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.188\hsize\raggedright\arraybackslash}Xl>{\hsize=0.990\hsize\raggedright\arraybackslash}X>{\hsize=0.822\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Query} & \textbf{Access} & \textbf{Index used} & \textbf{Rows read (estimate)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Query} & \textbf{Access} & \textbf{Index used} & \textbf{Rows read (estimate)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Lock three nights of one room & range & \code{PRIMARY} & 3 \\
+Find expired holds & range & \code{idx\_\allowbreak{}bookings\_\allowbreak{}status\_\allowbreak{}hold} & 1 \\
+Newest bookings of one guest & ref, backward scan & \code{idx\_\allowbreak{}bookings\_\allowbreak{}user\_\allowbreak{}created} & 33 \\
+Release the nights of a booking & ref & \code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking} & 3 \\
+Revenue of the last week & range & \code{idx\_\allowbreak{}booking\_\allowbreak{}nights\_\allowbreak{}stay\_\allowbreak{}date} & 38 \\
+History of one booking in the audit log & ref & \code{idx\_\allowbreak{}audit\_\allowbreak{}table\_\allowbreak{}record} & 3 \\
+\end{xltabular}
+\endgroup
+
+A known limit: \code{sp\_\allowbreak{}search\_\allowbreak{}available\_\allowbreak{}stays} filters the city with \code{LIKE '\%...\%'}, which cannot use the \code{city} part of an index. Activity 4 will measure this on a large dataset.
+
+\subsection{Partitioning}
+
+Only \code{audit\_\allowbreak{}logs} is partitioned: one partition per month from January 2026 to June 2027, plus \code{p\_\allowbreak{}future} for later rows.
+
+\begin{itemize}
+  \item \textbf{Why this table.} It only grows, it is read by time period, and old months can be removed quickly with \code{DROP PARTITION}.
+  \item \textbf{Why not \code{bookings} or \code{room\_\allowbreak{}availability}.} MySQL does not allow foreign keys on partitioned InnoDB tables. For these two tables, referential integrity matters more.
+  \item \textbf{Why \code{RANGE COLUMNS (changed\_\allowbreak{}at)}.} Our first version used the expression \code{YEAR(changed\_\allowbreak{}at) * 100 + MONTH(changed\_\allowbreak{}at)}. \code{EXPLAIN} showed that MySQL could not use it to skip partitions for a date range. Partitioning on the column itself fixes this:
+\end{itemize}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.098\hsize\raggedright\arraybackslash}X>{\hsize=0.902\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Partitioning} & \textbf{Partitions read for ``December 2026''} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Partitioning} & \textbf{Partitions read for ``December 2026''} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{RANGE (YEAR(changed\_\allowbreak{}at) * 100 + MONTH(changed\_\allowbreak{}at))} & 19 of 19 \\
+\code{RANGE COLUMNS (changed\_\allowbreak{}at)} & 1 of 19 (\code{p2026\_\allowbreak{}12}) \\
+\end{xltabular}
+\endgroup
+
+\subsection{Views}
+
+The full definitions are in Appendix C.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.876\hsize\raggedright\arraybackslash}X>{\hsize=1.381\hsize\raggedright\arraybackslash}X>{\hsize=0.743\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{View} & \textbf{Purpose} & \textbf{Main technique} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{View} & \textbf{Purpose} & \textbf{Main technique} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{v\_\allowbreak{}property\_\allowbreak{}catalog} & Public list of properties with rooms, price range, rating and amenities & Pre-aggregated joins \\
+\code{v\_\allowbreak{}booking\_\allowbreak{}detail} & One line per booking for guest, host and admin pages & Joins, \code{GROUP\_\allowbreak{}CONCAT} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}daily\_\allowbreak{}revenue} & Daily revenue, running total, 7-day average & \code{SUM() OVER}, \code{AVG() OVER} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}daily\_\allowbreak{}property\_\allowbreak{}revenue} & The same per property & \code{PARTITION BY} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}monthly\_\allowbreak{}revenue} & Monthly revenue and growth & \code{LAG()} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}annual\_\allowbreak{}revenue} & Annual revenue and growth & \code{LAG()} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}occupancy\_\allowbreak{}adr} & Occupancy, ADR and revenue per available room over 90 days & Conditional aggregation \\
+\code{v\_\allowbreak{}report\_\allowbreak{}cancellation\_\allowbreak{}rate} & Cancellation rate by property and month & \code{GROUP BY} \\
+\code{v\_\allowbreak{}report\_\allowbreak{}top\_\allowbreak{}properties} & Ranking by revenue & \code{RANK()}, \code{DENSE\_\allowbreak{}RANK()} \\
+\code{v\_\allowbreak{}audit\_\allowbreak{}summary} & Audit log with the name of the actor & Join \\
+\end{xltabular}
+\endgroup
+
+The schema is supported by 21 booking, catalog and reporting procedures, 2 functions, 11 triggers and 4 scheduled events in \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql}, and by 5 account procedures in \code{sql/\allowbreak{}04\_\allowbreak{}security.\allowbreak{}sql}.
+
+\section{Design rationale}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.876\hsize\raggedright\arraybackslash}X>{\hsize=0.801\hsize\raggedright\arraybackslash}X>{\hsize=1.323\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Decision} & \textbf{Alternative we rejected} & \textbf{Why} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Decision} & \textbf{Alternative we rejected} & \textbf{Why} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+One row per room per night & A date range in \code{bookings}, checked for overlaps & MySQL has no exclusion constraint, so an overlap check in code can be passed by two transactions at once. A primary key cannot. \\
+Physical rooms, not a counter per type & ``3 rooms left'' per date & A counter can say one room is free each night while no single room is free for the whole stay. \\
+Rows created 365 days ahead & Create rows when a booking arrives & Existing rows can be locked, and each night can have its own price. The cost is 365 rows per room per year, which we accept. \\
+Row locks (\code{FOR UPDATE}) & \code{SERIALIZABLE} isolation & It locks only the needed nights, not everything the transaction reads. \\
+15-minute \code{HELD} state & Block the room only after payment & Two guests would otherwise pay for the same room. \\
+Rules in keys and CHECKs first, then triggers and procedures & Rules only in the web application & The rules also hold for scripts and direct SQL. \\
+\code{RESTRICT} on bookings, nights and payments & \code{CASCADE} everywhere & Financial history cannot disappear by accident. Accounts and properties have a status for ``no longer active''. \\
+Idempotency key stored in \code{bookings} & A separate table of keys, or a key in Redis & The key and the booking commit together. A key in Redis could be lost, or remain after a rollback. \\
+Redis only for speed (cache, queue, rate limit) & Redis lock as the protection against double booking & A Redis lock can expire or disappear. The rules in MySQL hold without it. \\
+Transactional outbox & Save to MySQL, then send to Kafka & A crash between the two steps would lose the event or announce a booking that was rolled back. \\
+Audit log written by triggers & Logging in the web application & Changes made outside the application are also recorded. \\
+\end{xltabular}
+\endgroup
+
+\subsection{Outbox and Debezium}
+
+A trigger on \code{bookings} and \code{payments} inserts one row into \code{outbox\_\allowbreak{}events} in the same transaction as the change. Debezium reads the binary log and publishes the row to Kafka. The columns map to the Debezium Outbox Event Router like this:
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.795\hsize\raggedright\arraybackslash}X>{\hsize=0.854\hsize\raggedright\arraybackslash}X>{\hsize=1.351\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Column} & \textbf{Router setting} & \textbf{Result in Kafka} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Column} & \textbf{Router setting} & \textbf{Result in Kafka} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{event\_\allowbreak{}id} & \code{table.\allowbreak{}field.\allowbreak{}event.\allowbreak{}id} & Header \code{id}, used by \code{consumer\_\allowbreak{}inbox} to skip duplicates \\
+\code{aggregate\_\allowbreak{}type} & \code{route.\allowbreak{}by.\allowbreak{}field} & Topic: \code{vinbnb.\allowbreak{}booking.\allowbreak{}events} or \code{vinbnb.\allowbreak{}payment.\allowbreak{}events} \\
+\code{aggregate\_\allowbreak{}id} & \code{table.\allowbreak{}field.\allowbreak{}event.\allowbreak{}key} & Message key, so events of one booking stay in order \\
+\code{event\_\allowbreak{}type}, \code{aggregate\_\allowbreak{}version} & \code{table.\allowbreak{}fields.\allowbreak{}additional.\allowbreak{}placement} & Headers \\
+\code{payload} & \code{table.\allowbreak{}field.\allowbreak{}event.\allowbreak{}payload} & Message body \\
+\code{created\_\allowbreak{}at} & Not mapped & \code{DATETIME} has no time zone, so Kafka uses the commit time from the binary log \\
+\end{xltabular}
+\endgroup
+
+We checked the mapping with MySQL 8.4, Debezium 3.2 and Kafka 3.9, using the \code{vinbnb\_\allowbreak{}cdc} account. One booking followed by one payment produced \code{BookingCreated} (version 1) and \code{BookingConfirmed} (version 2) in order on the booking topic, and \code{PaymentSucceeded} on the payment topic.
+
+Two consumers read the topics. One clears the cached search results, the other stands in for an e-mail service. Each writes the event id to \code{consumer\_\allowbreak{}inbox}, so a redelivered event is skipped. A message that cannot be read goes to the topic \code{vinbnb.\allowbreak{}events.\allowbreak{}dlq}.
+
+\subsection{Role of Redis}
+
+Redis holds copies and counters, never the only copy of a fact.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.184\hsize\raggedright\arraybackslash}X>{\hsize=0.816\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Use} & \textbf{When Redis is down} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Use} & \textbf{When Redis is down} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Cache of catalog pages (5 minutes) and search results (30 seconds) & Pages read MySQL directly \\
+Queue in front of \code{sp\_\allowbreak{}create\_\allowbreak{}booking}, one per room type, so that a crowd does not occupy all database connections & Requests go straight to MySQL, where the row locks decide \\
+Counters for rate limits, for example on log-in & Each web process counts by itself \\
+\end{xltabular}
+\endgroup
+
+The queue does not make booking faster: in our test 50 simultaneous requests took 0.3 to 0.8 seconds with it and 0.1 to 0.3 seconds without it. Its purpose is to keep connections free for other pages.
+
+\section{How the design evolved}
+
+\subsection{Changes since the proposal}
+
+The tables and the inventory model of the proposal are unchanged. While preparing this document we tried to insert invalid data into the first version of the schema, and fixed each case that MySQL accepted.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.277\hsize\raggedright\arraybackslash}X>{\hsize=0.723\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Change} & \textbf{Problem in the previous version} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Change} & \textbf{Problem in the previous version} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{booking\_\allowbreak{}nights} key is now (\code{booking\_\allowbreak{}id}, \code{stay\_\allowbreak{}date}); it was (\code{booking\_\allowbreak{}id}, \code{room\_\allowbreak{}id}, \code{stay\_\allowbreak{}date}) & One booking could take two rooms on the same night \\
+New unique index \code{uq\_\allowbreak{}payments\_\allowbreak{}one\_\allowbreak{}settled} & One booking could have two successful payments \\
+New checks on \code{bookings}: expiry, confirmation and cancellation times must match the status & A pending booking without an expiry time would hold its room forever \\
+New check \code{chk\_\allowbreak{}payments\_\allowbreak{}paid\_\allowbreak{}at} & A successful payment could have no payment time \\
+\code{audit\_\allowbreak{}logs} uses \code{RANGE COLUMNS} & Date filters read all 19 partitions \\
+New column \code{bookings.\allowbreak{}idempotency\_\allowbreak{}key} with the unique index \code{uq\_\allowbreak{}bookings\_\allowbreak{}user\_\allowbreak{}idempotency} & A double click could create two bookings \\
+Removed \code{room\_\allowbreak{}types.\allowbreak{}currency} & Reports add amounts together, so a second currency would give wrong totals \\
+Removed two redundant indexes, named one index that MySQL had created itself & Extra work on every write \\
+Added columns: \code{booking\_\allowbreak{}code}, \code{guest\_\allowbreak{}count}, \code{confirmed\_\allowbreak{}at}, \code{cancelled\_\allowbreak{}at}, \code{cancellation\_\allowbreak{}reason}, \code{event\_\allowbreak{}version}, \code{payment\_\allowbreak{}method}, \code{transaction\_\allowbreak{}ref}, \code{total\_\allowbreak{}rooms}, \code{cancelled\_\allowbreak{}bookings}, \code{amenities.\allowbreak{}code}, \code{amenities.\allowbreak{}icon}, \code{event\_\allowbreak{}type} & Needed by the procedures, reports and events, but not listed in the proposal \\
+\end{xltabular}
+\endgroup
+
+\subsection{Reuse of an earlier project}
+
+The inventory and outbox ideas come from Anhbnb, an earlier PostgreSQL project by a team member. Its schema has 23 tables. Vinbnb keeps 12 of them in adapted form, drops 11 and adds 3.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.180\hsize\raggedright\arraybackslash}Xl>{\hsize=0.820\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Tables} & \textbf{Decision} & \textbf{Reason} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tables} & \textbf{Decision} & \textbf{Reason} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{users}, \code{properties}, \code{amenities}, \code{property\_\allowbreak{}amenities}, \code{room\_\allowbreak{}types}, \code{rooms}, \code{room\_\allowbreak{}availability}, \code{bookings}, \code{booking\_\allowbreak{}nights}, \code{payments}, \code{outbox\_\allowbreak{}events}, \code{consumer\_\allowbreak{}inbox} & Kept, adapted & Core of the booking process \\
+\code{reviews}, \code{audit\_\allowbreak{}logs}, \code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Added & FR5, FR7 and FR6 \\
+\code{carts}, \code{cart\_\allowbreak{}items} & Dropped & A guest books one room type directly; the 15-minute hold does the job of a cart \\
+\code{booking\_\allowbreak{}rooms} & Dropped & The room is already stored for each night in \code{booking\_\allowbreak{}nights} \\
+\code{property\_\allowbreak{}images} & Dropped & Not needed for the course requirements \\
+\code{notification\_\allowbreak{}jobs}, \code{consumer\_\allowbreak{}failures} & Dropped & No e-mail delivery; failed events go to a Kafka topic \\
+\code{catalog\_\allowbreak{}versions}, \code{catalog\_\allowbreak{}reference\_\allowbreak{}versions}, \code{search\_\allowbreak{}projection\_\allowbreak{}state}, \code{search\_\allowbreak{}projection\_\allowbreak{}progress}, \code{search\_\allowbreak{}rebuild\_\allowbreak{}runs} & Dropped & They served an Elasticsearch index that Vinbnb does not use \\
+\end{xltabular}
+\endgroup
+
+Vinbnb also adds \code{users.\allowbreak{}role} and \code{properties.\allowbreak{}host\_\allowbreak{}id}, because Anhbnb had no hosts. A booking now covers one room, so \code{room\_\allowbreak{}quantity} was removed.
+
+\subsection{From PostgreSQL to MySQL}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.862\hsize\raggedright\arraybackslash}X>{\hsize=1.138\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{PostgreSQL feature} & \textbf{MySQL 8.4 replacement} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{PostgreSQL feature} & \textbf{MySQL 8.4 replacement} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{uuid DEFAULT gen\_\allowbreak{}random\_\allowbreak{}uuid()} keys & \code{BIGINT UNSIGNED AUTO\_\allowbreak{}INCREMENT}; \code{CHAR(36)} with \code{UUID()} only for events \\
+\code{citext} e-mail & Case-insensitive collation \code{utf8mb4\_\allowbreak{}0900\_\allowbreak{}ai\_\allowbreak{}ci} \\
+\code{text} with \code{CHECK (status IN ...)} & \code{ENUM} \\
+\code{timestamptz} & \code{DATETIME}, with one fixed server time zone \\
+\code{jsonb} & \code{JSON} \\
+\code{numeric(15,0)} & \code{DECIMAL(15,2)} \\
+Partial unique index (\code{WHERE status = ...}) & Unique index on a \code{CASE} expression that is NULL for other rows \\
+\code{INSERT ... RETURNING} & \code{LAST\_\allowbreak{}INSERT\_\allowbreak{}ID()} and \code{OUT} parameters \\
+Exclusion constraint on date ranges & One row per room-night with a primary key \\
+Logical replication (WAL) for Debezium & Row-based binary log \\
+\end{xltabular}
+\endgroup
+
+\section{Sample data loading}
+
+\code{sql/\allowbreak{}02\_\allowbreak{}seed.\allowbreak{}sql} creates a small dataset for development and the demo:
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+\textbf{Data} & \textbf{Rows} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Data} & \textbf{Rows} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Users (one admin, hosts, guests) & 12 \\
+Properties / room types / rooms & 6 / 11 / 27 \\
+Inventory: 90 past days and 365 days from today, for 27 rooms & 12,285 \\
+Bookings in every status & 256 \\
+Booked nights / payments / reviews & 628 / 240 / 95 \\
+\end{xltabular}
+\endgroup
+
+\begin{itemize}
+  \item \textbf{Order.} Parents before children: users, properties, amenities, room types, rooms, inventory, bookings, nights, payments, reviews.
+  \item \textbf{Dates.} All dates are relative to \code{CURDATE()}, so the demo never becomes outdated.
+  \item \textbf{Same result every run.} ``Random'' values come from \code{CRC32}, not \code{RAND()}. IDs and bookings are always the same, which the tests rely on.
+  \item \textbf{Triggers.} The seed runs before \code{03\_\allowbreak{}objects.\allowbreak{}sql}, so loading does not fill the audit log and the outbox.
+  \item \textbf{Set-based.} Inventory is generated with a recursive CTE and one \code{INSERT ... SELECT}.
+  \item \textbf{Privacy.} Names, e-mails and phone numbers are invented. Passwords are bcrypt hashes and phones are encrypted.
+  \item \textbf{Large dataset.} For performance tests (NFR3), the same method will generate about 700,000 inventory rows.
+\end{itemize}
+
+Scripts run in this order: \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \code{02\_\allowbreak{}seed.\allowbreak{}sql}, \code{03\_\allowbreak{}objects.\allowbreak{}sql}, \code{04\_\allowbreak{}security.\allowbreak{}sql}, then the \code{06\_\allowbreak{}tests\_\allowbreak{}*.\allowbreak{}sql} files.
+
+\section{Task division and project plan}
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.584\hsize\raggedright\arraybackslash}Xl>{\hsize=1.268\hsize\raggedright\arraybackslash}X>{\hsize=1.148\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Member} & \textbf{Student ID} & \textbf{Responsibility} & \textbf{Deliverables} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Member} & \textbf{Student ID} & \textbf{Responsibility} & \textbf{Deliverables} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Vu Hoang Tue Anh & V202401619 & Requirements, ERD, normalization, data dictionary; backend core; Redis, Debezium and Kafka & This document, \code{06\_\allowbreak{}tests\_\allowbreak{}schema.\allowbreak{}sql}, backend API, event pipeline \\
+Nguyen Tan Phuc & V202502033 & DDL, procedures, triggers, views, events, functions, reporting queries & \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \code{03\_\allowbreak{}objects.\allowbreak{}sql}, \code{03\_\allowbreak{}reporting\_\allowbreak{}queries.\allowbreak{}sql}, \code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql} \\
+Tran Cao Bao Thy & V202502523 & Seed data, security, performance & \code{02\_\allowbreak{}seed.\allowbreak{}sql}, \code{04\_\allowbreak{}security.\allowbreak{}sql}, \code{05\_\allowbreak{}perf.\allowbreak{}sql} \\
+Nguyen Thi Quynh Trang & V202502665 & Web interface, dashboard, end-to-end testing & Web application, test report \\
+\end{xltabular}
+\endgroup
+
+Everyone contributes to the report, slides and demo, and presents their own part in the Q\&A. Figure 7 shows the timeline.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.725\hsize\raggedright\arraybackslash}X>{\hsize=1.379\hsize\raggedright\arraybackslash}X>{\hsize=0.896\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Activity} & \textbf{Status on December 24} & \textbf{Next step} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Activity} & \textbf{Status on December 24} & \textbf{Next step} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+1. Conceptual and logical design & Finished with this document &  \\
+2. Physical implementation & Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished & Web interface \\
+3. Verification and validation & 16 object tests, 46 constraint tests and 43 API tests pass & Grant tests and end-to-end tests in the browser \\
+4. Performance testing & Index and partition checks on the small dataset & Large dataset, before and after comparison \\
+5. Final presentation & Not started & Report, slides and rehearsal \\
+\end{xltabular}
+\endgroup
+
+\begin{landscape}
+
+\begin{center}
+\includegraphics[width=\linewidth,height=0.82\textwidth,keepaspectratio]{png/07-gantt.png}
+\captionof{figure}{Project plan for Activities 1 to 5.}
+\end{center}
+
+\end{landscape}
+
+\section{Verification of the design}
+
+All scripts were run from an empty MySQL 8.4 server.
+
+\begingroup
+\small
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.140\hsize\raggedright\arraybackslash}X>{\hsize=0.860\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\code{01\_\allowbreak{}schema.\allowbreak{}sql} to \code{04\_\allowbreak{}security.\allowbreak{}sql} load without errors & Passed \\
+\code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql}: procedures, triggers, views & 16 of 16 passed \\
+\code{06\_\allowbreak{}tests\_\allowbreak{}schema.\allowbreak{}sql}: breaks CHECKs, unique keys and foreign keys on purpose & 46 of 46 passed \\
+\code{web/\allowbreak{}tests}: API, roles, hostile input, reports & 43 of 43 passed, with Redis and without Redis \\
+50 parallel bookings for the last room (NFR1) & 1 success, 49 rejected \\
+10 parallel requests with one idempotency key & 1 booking, returned 10 times \\
+Partition pruning for one month of audit data & 1 of 19 partitions read \\
+Booking made while Debezium was stopped & Events delivered after the restart \\
+35 events delivered a second time (NFR7) & 35 skipped, none processed twice \\
+\end{xltabular}
+\endgroup
+
+\clearpage
+
+\begin{appendices}
+
+\section{Data dictionary}
+
+Generated from the live schema. Key: PK primary key, FK foreign key, UQ unique.
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{users}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{full\_\allowbreak{}name} & varchar(150) & no &  &  &  \\
+\code{email} & varchar(255) & no &  & UQ &  \\
+\code{password\_\allowbreak{}hash} & varchar(255) & no &  &  &  \\
+\code{phone\_\allowbreak{}encrypted} & varbinary(255) & yes &  &  &  \\
+\code{role} & enum('GUEST', 'HOST', 'ADMIN') & no & GUEST &  &  \\
+\code{status} & enum('ACTIVE', 'BLOCKED', 'DELETED') & no & ACTIVE &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{properties}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{host\_\allowbreak{}id} & bigint unsigned & no &  & FK & \code{users.\allowbreak{}id} \\
+\code{name} & varchar(200) & no &  &  &  \\
+\code{description} & text & yes &  &  &  \\
+\code{city} & varchar(100) & no &  &  &  \\
+\code{address} & varchar(255) & no &  &  &  \\
+\code{status} & enum('ACTIVE', 'INACTIVE') & no & ACTIVE &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{amenities}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{code} & varchar(50) & no &  & UQ &  \\
+\code{name} & varchar(100) & no &  & UQ &  \\
+\code{icon} & varchar(50) & yes &  &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{property\_\allowbreak{}amenities}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{property\_\allowbreak{}id} & bigint unsigned & no &  & PK, FK & \code{properties.\allowbreak{}id} \\
+\code{amenity\_\allowbreak{}id} & bigint unsigned & no &  & PK, FK & \code{amenities.\allowbreak{}id} \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{room\_\allowbreak{}types}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK, UQ* &  \\
+\code{property\_\allowbreak{}id} & bigint unsigned & no &  & FK, UQ* & \code{properties.\allowbreak{}id} \\
+\code{name} & varchar(150) & no &  & UQ* &  \\
+\code{description} & text & yes &  &  &  \\
+\code{capacity} & int unsigned & no &  &  &  \\
+\code{base\_\allowbreak{}price} & decimal(15,2) & no &  &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{rooms}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{room\_\allowbreak{}type\_\allowbreak{}id} & bigint unsigned & no &  & FK & \code{room\_\allowbreak{}types.\allowbreak{}id} \\
+\code{property\_\allowbreak{}id} & bigint unsigned & no &  & FK, UQ* & \code{room\_\allowbreak{}types.\allowbreak{}property\_\allowbreak{}id} \\
+\code{room\_\allowbreak{}number} & varchar(30) & no &  & UQ* &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{bookings}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{booking\_\allowbreak{}code} & varchar(32) & no &  & UQ &  \\
+\code{idempotency\_\allowbreak{}key} & varchar(64) & yes &  & UQ* &  \\
+\code{user\_\allowbreak{}id} & bigint unsigned & no &  & FK, UQ* & \code{users.\allowbreak{}id} \\
+\code{room\_\allowbreak{}type\_\allowbreak{}id} & bigint unsigned & no &  & FK & \code{room\_\allowbreak{}types.\allowbreak{}id} \\
+\code{check\_\allowbreak{}in} & date & no &  &  &  \\
+\code{check\_\allowbreak{}out} & date & no &  &  &  \\
+\code{guest\_\allowbreak{}count} & int unsigned & no & 1 &  &  \\
+\code{night\_\allowbreak{}count} & int & yes & generated: DATEDIFF(check\_\allowbreak{}out, check\_\allowbreak{}in) &  &  \\
+\code{status} & enum('PENDING\_\allowbreak{}PAYMENT', 'CONFIRMED', 'CANCELLED', 'EXPIRED', 'COMPLETED') & no & PENDING\_\allowbreak{}PAYMENT &  &  \\
+\code{total\_\allowbreak{}amount} & decimal(15,2) & no &  &  &  \\
+\code{hold\_\allowbreak{}expires\_\allowbreak{}at} & datetime & yes &  &  &  \\
+\code{confirmed\_\allowbreak{}at} & datetime & yes &  &  &  \\
+\code{cancelled\_\allowbreak{}at} & datetime & yes &  &  &  \\
+\code{cancellation\_\allowbreak{}reason} & varchar(255) & yes &  &  &  \\
+\code{event\_\allowbreak{}version} & bigint unsigned & no & 0 &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{room\_\allowbreak{}availability}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{room\_\allowbreak{}id} & bigint unsigned & no &  & PK, FK & \code{rooms.\allowbreak{}id} \\
+\code{stay\_\allowbreak{}date} & date & no &  & PK &  \\
+\code{price} & decimal(15,2) & no &  &  &  \\
+\code{status} & enum('OPEN', 'HELD', 'BOOKED', 'CLOSED') & no & OPEN &  &  \\
+\code{booking\_\allowbreak{}id} & bigint unsigned & yes &  & FK & \code{bookings.\allowbreak{}id} \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{booking\_\allowbreak{}nights}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{booking\_\allowbreak{}id} & bigint unsigned & no &  & PK, FK & \code{bookings.\allowbreak{}id} \\
+\code{room\_\allowbreak{}id} & bigint unsigned & no &  & FK & \code{rooms.\allowbreak{}id} \\
+\code{stay\_\allowbreak{}date} & date & no &  & PK &  \\
+\code{price} & decimal(15,2) & no &  &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{payments}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{booking\_\allowbreak{}id} & bigint unsigned & no &  & FK & \code{bookings.\allowbreak{}id} \\
+\code{amount} & decimal(15,2) & no &  &  &  \\
+\code{status} & enum('PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED') & no & PENDING &  &  \\
+\code{payment\_\allowbreak{}method} & varchar(50) & no & SIMULATED &  &  \\
+\code{transaction\_\allowbreak{}ref} & varchar(100) & yes &  & UQ &  \\
+\code{paid\_\allowbreak{}at} & datetime & yes &  &  &  \\
+\code{event\_\allowbreak{}version} & bigint unsigned & no & 0 &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{reviews}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{booking\_\allowbreak{}id} & bigint unsigned & no &  & FK, UQ & \code{bookings.\allowbreak{}id} \\
+\code{rating} & tinyint unsigned & no &  &  &  \\
+\code{comment} & text & yes &  &  &  \\
+\code{created\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{audit\_\allowbreak{}logs}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{id} & bigint unsigned & no & auto increment & PK &  \\
+\code{table\_\allowbreak{}name} & varchar(64) & no &  &  &  \\
+\code{record\_\allowbreak{}id} & bigint unsigned & no &  &  &  \\
+\code{action} & enum('INSERT', 'UPDATE', 'DELETE') & no &  &  &  \\
+\code{old\_\allowbreak{}data} & json & yes &  &  &  \\
+\code{new\_\allowbreak{}data} & json & yes &  &  &  \\
+\code{changed\_\allowbreak{}by} & bigint unsigned & yes &  &  &  \\
+\code{changed\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP & PK &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{daily\_\allowbreak{}property\_\allowbreak{}stats}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{property\_\allowbreak{}id} & bigint unsigned & no &  & PK, FK & \code{properties.\allowbreak{}id} \\
+\code{stat\_\allowbreak{}date} & date & no &  & PK &  \\
+\code{revenue} & decimal(15,2) & no & 0.\allowbreak{}00 &  &  \\
+\code{nights\_\allowbreak{}sold} & int unsigned & no & 0 &  &  \\
+\code{total\_\allowbreak{}rooms} & int unsigned & no & 0 &  &  \\
+\code{occupancy\_\allowbreak{}rate} & decimal(5,2) & no & 0.\allowbreak{}00 &  &  \\
+\code{cancelled\_\allowbreak{}bookings} & int unsigned & no & 0 &  &  \\
+\code{updated\_\allowbreak{}at} & datetime & no & CURRENT\_\allowbreak{}TIMESTAMP &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{outbox\_\allowbreak{}events}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{event\_\allowbreak{}id} & char(36) & no &  & PK &  \\
+\code{aggregate\_\allowbreak{}type} & enum('booking', 'payment', 'catalog') & no &  & UQ* &  \\
+\code{aggregate\_\allowbreak{}id} & bigint unsigned & no &  & UQ* &  \\
+\code{aggregate\_\allowbreak{}version} & bigint unsigned & no &  & UQ* &  \\
+\code{event\_\allowbreak{}type} & varchar(100) & no &  &  &  \\
+\code{payload} & json & no &  &  &  \\
+\code{created\_\allowbreak{}at} & datetime(3) & no & CURRENT\_\allowbreak{}TIMESTAMP(3) &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+\noindent\begin{minipage}{\linewidth}
+\dicthead{consumer\_\allowbreak{}inbox}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}l>{\raggedright\arraybackslash}Xl>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Null} & \textbf{Default} & \textbf{Key} & \textbf{References} \\
+\midrule
+\code{consumer\_\allowbreak{}name} & varchar(100) & no &  & PK &  \\
+\code{event\_\allowbreak{}id} & char(36) & no &  & PK &  \\
+\code{processed\_\allowbreak{}at} & datetime(3) & no & CURRENT\_\allowbreak{}TIMESTAMP(3) &  &  \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\vspace{8pt}
+
+UQ* means the column is part of a unique key with several columns. CHECK constraints are written in full in Appendix B.
+
+\clearpage
+
+\section{DDL script}
+
+\code{sql/\allowbreak{}01\_\allowbreak{}schema.\allowbreak{}sql}, complete.
+
+\begin{lstlisting}[language=SQL]
+-- =============================================================================
+-- Vinbnb: Hotel Booking & Property Management System
+-- File: sql/01_schema.sql
+-- Target DBMS: MySQL 8.4 (InnoDB)
+-- Description:
+--   Creates the `vinbnb` schema with 13 core 3NF entities + 2 CDC event tables
+--   (`outbox_events`, `consumer_inbox`), integrity constraints, composite FKs,
+--   generated columns, and monthly range partitioning on `audit_logs`.
+-- Design document: docs/erd/Vinbnb_Design_Document.pdf (rationale per table).
+-- ON UPDATE is left at the InnoDB default (NO ACTION = RESTRICT) on every
+-- foreign key, because surrogate primary keys are never updated.
+-- =============================================================================
+
+CREATE DATABASE IF NOT EXISTS vinbnb
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_0900_ai_ci;
+
+USE vinbnb;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS consumer_inbox;
+DROP TABLE IF EXISTS outbox_events;
+DROP TABLE IF EXISTS daily_property_stats;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS reviews;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS booking_nights;
+DROP TABLE IF EXISTS room_availability;
+DROP TABLE IF EXISTS bookings;
+DROP TABLE IF EXISTS rooms;
+DROP TABLE IF EXISTS room_types;
+DROP TABLE IF EXISTS property_amenities;
+DROP TABLE IF EXISTS amenities;
+DROP TABLE IF EXISTS properties;
+DROP TABLE IF EXISTS users;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- -----------------------------------------------------------------------------
+-- 1. users — Accounts for all roles (GUEST, HOST, ADMIN)
+-- -----------------------------------------------------------------------------
+CREATE TABLE users (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  full_name       VARCHAR(150)    NOT NULL,
+  email           VARCHAR(255)    NOT NULL,
+  password_hash   VARCHAR(255)    NOT NULL,
+  phone_encrypted VARBINARY(255)  NULL,
+  role            ENUM('GUEST', 'HOST', 'ADMIN') NOT NULL DEFAULT 'GUEST',
+  status          ENUM('ACTIVE', 'BLOCKED', 'DELETED') NOT NULL DEFAULT 'ACTIVE',
+  created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_role_status (role, status)
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 2. properties — Hotels / homestays owned by a HOST user
+-- -----------------------------------------------------------------------------
+CREATE TABLE properties (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  host_id     BIGINT UNSIGNED NOT NULL,
+  name        VARCHAR(200)    NOT NULL,
+  description TEXT            NULL,
+  city        VARCHAR(100)    NOT NULL,
+  address     VARCHAR(255)    NOT NULL,
+  status      ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_properties_status_city (status, city),
+  KEY idx_properties_host (host_id),
+  CONSTRAINT fk_properties_host
+    FOREIGN KEY (host_id) REFERENCES users (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 3. amenities — Catalog of property amenities (Wi-Fi, pool, parking, ...)
+-- -----------------------------------------------------------------------------
+CREATE TABLE amenities (
+  id   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code VARCHAR(50)     NOT NULL,
+  name VARCHAR(100)    NOT NULL,
+  icon VARCHAR(50)     NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_amenities_code (code),
+  UNIQUE KEY uq_amenities_name (name)
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 4. property_amenities — Many-to-many join between properties and amenities
+-- -----------------------------------------------------------------------------
+CREATE TABLE property_amenities (
+  property_id BIGINT UNSIGNED NOT NULL,
+  amenity_id  BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (property_id, amenity_id),
+  KEY idx_property_amenities_amenity (amenity_id),
+  CONSTRAINT fk_pa_property
+    FOREIGN KEY (property_id) REFERENCES properties (id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_pa_amenity
+    FOREIGN KEY (amenity_id) REFERENCES amenities (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 5. room_types — Room categories inside a property
+--    All money columns in this schema are VND; there is no currency column.
+--    uq_room_types_id_property looks redundant next to the PK, but it is the
+--    parent key that the composite FK in `rooms` needs.
+-- -----------------------------------------------------------------------------
+CREATE TABLE room_types (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  property_id BIGINT UNSIGNED NOT NULL,
+  name        VARCHAR(150)    NOT NULL,
+  description TEXT            NULL,
+  capacity    INT UNSIGNED    NOT NULL,
+  base_price  DECIMAL(15, 2)  NOT NULL,
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_room_types_id_property (id, property_id),
+  UNIQUE KEY uq_room_types_property_name (property_id, name),
+  KEY idx_room_types_price_cap (base_price, capacity),
+  CONSTRAINT chk_room_types_capacity CHECK (capacity > 0),
+  CONSTRAINT chk_room_types_base_price CHECK (base_price >= 0),
+  CONSTRAINT fk_room_types_property
+    FOREIGN KEY (property_id) REFERENCES properties (id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 6. rooms — Individually bookable physical rooms
+--    Composite FK guarantees a room cannot reference another property's type.
+-- -----------------------------------------------------------------------------
+CREATE TABLE rooms (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  room_type_id BIGINT UNSIGNED NOT NULL,
+  property_id  BIGINT UNSIGNED NOT NULL,
+  room_number  VARCHAR(30)     NOT NULL,
+  created_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_rooms_property_number (property_id, room_number),
+  KEY idx_rooms_type_property (room_type_id, property_id),
+  CONSTRAINT fk_rooms_room_type_property
+    FOREIGN KEY (room_type_id, property_id)
+    REFERENCES room_types (id, property_id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 8. bookings — Guest reservations (created before room_availability for FK)
+--    night_count is a STORED generated column so it never drifts from dates.
+-- -----------------------------------------------------------------------------
+CREATE TABLE bookings (
+  id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  booking_code        VARCHAR(32)     NOT NULL,
+  -- Sent by the client. A repeated request with the same key returns the first
+  -- booking. NULL for bookings that did not come from the web app.
+  idempotency_key     VARCHAR(64)     CHARACTER SET ascii COLLATE ascii_bin NULL,
+  user_id             BIGINT UNSIGNED NOT NULL,
+  room_type_id        BIGINT UNSIGNED NOT NULL,
+  check_in            DATE            NOT NULL,
+  check_out           DATE            NOT NULL,
+  guest_count         INT UNSIGNED    NOT NULL DEFAULT 1,
+  night_count         INT             GENERATED ALWAYS AS (DATEDIFF(check_out, check_in)) STORED,
+  status              ENUM('PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED', 'EXPIRED', 'COMPLETED')
+                        NOT NULL DEFAULT 'PENDING_PAYMENT',
+  total_amount        DECIMAL(15, 2)  NOT NULL,
+  hold_expires_at     DATETIME        NULL,
+  confirmed_at        DATETIME        NULL,
+  cancelled_at        DATETIME        NULL,
+  cancellation_reason VARCHAR(255)    NULL,
+  event_version       BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_bookings_code (booking_code),
+  UNIQUE KEY uq_bookings_user_idempotency (user_id, idempotency_key),
+  KEY idx_bookings_user_created (user_id, created_at),
+  KEY idx_bookings_status_hold (status, hold_expires_at),
+  KEY idx_bookings_room_type_dates (room_type_id, check_in, check_out, status),
+  KEY idx_bookings_created_status (created_at, status),
+  CONSTRAINT chk_bookings_dates CHECK (check_out > check_in),
+  CONSTRAINT chk_bookings_guest_count CHECK (guest_count > 0),
+  CONSTRAINT chk_bookings_total_amount CHECK (total_amount >= 0),
+  -- A pending booking without an expiry time would hold its room forever
+  CONSTRAINT chk_bookings_pending_hold CHECK (
+    status <> 'PENDING_PAYMENT' OR hold_expires_at IS NOT NULL
+  ),
+  CONSTRAINT chk_bookings_confirmed_at CHECK (
+    status NOT IN ('CONFIRMED', 'COMPLETED') OR confirmed_at IS NOT NULL
+  ),
+  CONSTRAINT chk_bookings_cancelled_at CHECK (
+    status <> 'CANCELLED' OR cancelled_at IS NOT NULL
+  ),
+  CONSTRAINT fk_bookings_user
+    FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE RESTRICT,
+  CONSTRAINT fk_bookings_room_type
+    FOREIGN KEY (room_type_id) REFERENCES room_types (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 7. room_availability — Inventory core: 1 row per physical room per night
+-- -----------------------------------------------------------------------------
+CREATE TABLE room_availability (
+  room_id    BIGINT UNSIGNED NOT NULL,
+  stay_date  DATE            NOT NULL,
+  price      DECIMAL(15, 2)  NOT NULL,
+  status     ENUM('OPEN', 'HELD', 'BOOKED', 'CLOSED') NOT NULL DEFAULT 'OPEN',
+  booking_id BIGINT UNSIGNED NULL,
+  updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (room_id, stay_date),
+  KEY idx_room_avail_date_status (stay_date, status, room_id),
+  KEY idx_room_avail_booking (booking_id),
+  CONSTRAINT chk_room_avail_price CHECK (price >= 0),
+  CONSTRAINT chk_room_avail_booking_status CHECK (
+    (status IN ('OPEN', 'CLOSED') AND booking_id IS NULL)
+    OR
+    (status IN ('HELD', 'BOOKED') AND booking_id IS NOT NULL)
+  ),
+  CONSTRAINT fk_room_avail_room
+    FOREIGN KEY (room_id) REFERENCES rooms (id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_room_avail_booking
+    FOREIGN KEY (booking_id) REFERENCES bookings (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 9. booking_nights — Immutable price snapshot per booked physical room-night
+--    PK (booking_id, stay_date): a booking occupies exactly one room per night.
+--    The same (room_id, stay_date) may appear again under another booking after
+--    a cancellation, so double booking is prevented in room_availability.
+-- -----------------------------------------------------------------------------
+CREATE TABLE booking_nights (
+  booking_id BIGINT UNSIGNED NOT NULL,
+  room_id    BIGINT UNSIGNED NOT NULL,
+  stay_date  DATE            NOT NULL,
+  price      DECIMAL(15, 2)  NOT NULL,
+  PRIMARY KEY (booking_id, stay_date),
+  KEY idx_booking_nights_room_date (room_id, stay_date),
+  KEY idx_booking_nights_stay_date (stay_date, room_id),
+  CONSTRAINT chk_booking_nights_price CHECK (price >= 0),
+  CONSTRAINT fk_bn_booking
+    FOREIGN KEY (booking_id) REFERENCES bookings (id)
+    ON DELETE RESTRICT,
+  CONSTRAINT fk_bn_room
+    FOREIGN KEY (room_id) REFERENCES rooms (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 10. payments — Simulated payment attempts per booking
+--     uq_payments_one_settled is the MySQL form of a partial unique index: the
+--     key is NULL for PENDING/FAILED rows, and NULLs never collide. A booking
+--     can fail many times but can be paid only once.
+-- -----------------------------------------------------------------------------
+CREATE TABLE payments (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  booking_id      BIGINT UNSIGNED NOT NULL,
+  amount          DECIMAL(15, 2)  NOT NULL,
+  status          ENUM('PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED') NOT NULL DEFAULT 'PENDING',
+  payment_method  VARCHAR(50)     NOT NULL DEFAULT 'SIMULATED',
+  transaction_ref VARCHAR(100)    NULL,
+  paid_at         DATETIME        NULL,
+  event_version   BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_payments_tx_ref (transaction_ref),
+  UNIQUE KEY uq_payments_one_settled (
+    (CASE WHEN status IN ('SUCCEEDED', 'REFUNDED') THEN booking_id END)
+  ),
+  KEY idx_payments_booking_status (booking_id, status),
+  KEY idx_payments_paid_at (paid_at),
+  CONSTRAINT chk_payments_amount CHECK (amount >= 0),
+  CONSTRAINT chk_payments_paid_at CHECK (
+    status NOT IN ('SUCCEEDED', 'REFUNDED') OR paid_at IS NOT NULL
+  ),
+  CONSTRAINT fk_payments_booking
+    FOREIGN KEY (booking_id) REFERENCES bookings (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 11. reviews — One review per completed booking
+-- -----------------------------------------------------------------------------
+CREATE TABLE reviews (
+  id         BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  booking_id BIGINT UNSIGNED  NOT NULL,
+  rating     TINYINT UNSIGNED NOT NULL,
+  comment    TEXT             NULL,
+  created_at DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_reviews_booking (booking_id),
+  CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT fk_reviews_booking
+    FOREIGN KEY (booking_id) REFERENCES bookings (id)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 12. audit_logs — Trigger-written change log (partitioned by month)
+--     No foreign keys (MySQL forbids FKs on partitioned tables).
+--     RANGE COLUMNS on the raw column lets the optimizer prune partitions;
+--     an expression such as YEAR(x)*100+MONTH(x) does not prune range filters.
+-- -----------------------------------------------------------------------------
+CREATE TABLE audit_logs (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  table_name VARCHAR(64)     NOT NULL,
+  record_id  BIGINT UNSIGNED NOT NULL,
+  action     ENUM('INSERT', 'UPDATE', 'DELETE') NOT NULL,
+  old_data   JSON            NULL,
+  new_data   JSON            NULL,
+  changed_by BIGINT UNSIGNED NULL,
+  changed_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id, changed_at),
+  KEY idx_audit_table_record (table_name, record_id, changed_at),
+  KEY idx_audit_changed_by (changed_by, changed_at)
+) ENGINE=InnoDB
+PARTITION BY RANGE COLUMNS (changed_at) (
+  PARTITION p2026_01 VALUES LESS THAN ('2026-02-01'),
+  PARTITION p2026_02 VALUES LESS THAN ('2026-03-01'),
+  PARTITION p2026_03 VALUES LESS THAN ('2026-04-01'),
+  PARTITION p2026_04 VALUES LESS THAN ('2026-05-01'),
+  PARTITION p2026_05 VALUES LESS THAN ('2026-06-01'),
+  PARTITION p2026_06 VALUES LESS THAN ('2026-07-01'),
+  PARTITION p2026_07 VALUES LESS THAN ('2026-08-01'),
+  PARTITION p2026_08 VALUES LESS THAN ('2026-09-01'),
+  PARTITION p2026_09 VALUES LESS THAN ('2026-10-01'),
+  PARTITION p2026_10 VALUES LESS THAN ('2026-11-01'),
+  PARTITION p2026_11 VALUES LESS THAN ('2026-12-01'),
+  PARTITION p2026_12 VALUES LESS THAN ('2027-01-01'),
+  PARTITION p2027_01 VALUES LESS THAN ('2027-02-01'),
+  PARTITION p2027_02 VALUES LESS THAN ('2027-03-01'),
+  PARTITION p2027_03 VALUES LESS THAN ('2027-04-01'),
+  PARTITION p2027_04 VALUES LESS THAN ('2027-05-01'),
+  PARTITION p2027_05 VALUES LESS THAN ('2027-06-01'),
+  PARTITION p2027_06 VALUES LESS THAN ('2027-07-01'),
+  PARTITION p_future VALUES LESS THAN (MAXVALUE)
+);
+
+-- -----------------------------------------------------------------------------
+-- 13. daily_property_stats — Pre-aggregated daily reporting table
+-- -----------------------------------------------------------------------------
+CREATE TABLE daily_property_stats (
+  property_id        BIGINT UNSIGNED NOT NULL,
+  stat_date          DATE            NOT NULL,
+  revenue            DECIMAL(15, 2)  NOT NULL DEFAULT 0.00,
+  nights_sold        INT UNSIGNED    NOT NULL DEFAULT 0,
+  total_rooms        INT UNSIGNED    NOT NULL DEFAULT 0,
+  occupancy_rate     DECIMAL(5, 2)   NOT NULL DEFAULT 0.00,
+  cancelled_bookings INT UNSIGNED    NOT NULL DEFAULT 0,
+  updated_at         DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (property_id, stat_date),
+  KEY idx_daily_stats_date (stat_date),
+  CONSTRAINT chk_dps_revenue CHECK (revenue >= 0),
+  CONSTRAINT chk_dps_occupancy CHECK (occupancy_rate BETWEEN 0.00 AND 100.00),
+  CONSTRAINT fk_dps_property
+    FOREIGN KEY (property_id) REFERENCES properties (id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 14. outbox_events — Transactional outbox for Debezium MySQL CDC -> Kafka
+--     Insert-only. Column mapping for the Debezium Outbox Event Router:
+--       event_id       -> table.field.event.id
+--       aggregate_type -> route.by.field   (selects the Kafka topic)
+--       aggregate_id   -> table.field.event.key (keeps order per aggregate)
+--       event_type     -> table.fields.additional.placement (header)
+--       payload        -> table.field.event.payload
+--       created_at     -> not mapped: DATETIME has no time zone, so Kafka uses
+--                         the commit time from the binary log instead
+-- -----------------------------------------------------------------------------
+CREATE TABLE outbox_events (
+  event_id          CHAR(36)        NOT NULL,
+  aggregate_type    ENUM('booking', 'payment', 'catalog') NOT NULL,
+  aggregate_id      BIGINT UNSIGNED NOT NULL,
+  aggregate_version BIGINT UNSIGNED NOT NULL,
+  event_type        VARCHAR(100)    NOT NULL,
+  payload           JSON            NOT NULL,
+  created_at        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (event_id),
+  UNIQUE KEY uq_outbox_aggregate_version (aggregate_type, aggregate_id, aggregate_version),
+  KEY idx_outbox_created_at (created_at),
+  CONSTRAINT chk_outbox_version CHECK (aggregate_version > 0)
+) ENGINE=InnoDB;
+
+-- -----------------------------------------------------------------------------
+-- 15. consumer_inbox — Idempotent consumer deduplication table
+-- -----------------------------------------------------------------------------
+CREATE TABLE consumer_inbox (
+  consumer_name VARCHAR(100) NOT NULL,
+  event_id      CHAR(36)     NOT NULL,
+  processed_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (consumer_name, event_id),
+  KEY idx_consumer_inbox_processed (processed_at)
+) ENGINE=InnoDB;
+\end{lstlisting}
+
+\clearpage
+
+\section{View definitions}
+
+From section 5 of \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql}.
+
+\begin{lstlisting}[language=SQL]
+-- -----------------------------------------------------------------------------
+-- 1. v_property_catalog — Public property directory (no join fan-out)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_property_catalog AS
+SELECT
+  p.id          AS property_id,
+  p.name        AS property_name,
+  p.description,
+  p.city,
+  p.address,
+  p.status,
+  p.host_id,
+  u.full_name   AS host_name,
+  COALESCE(rt_agg.room_type_count, 0) AS room_type_count,
+  COALESCE(rm_agg.total_rooms, 0)     AS total_rooms,
+  COALESCE(rt_agg.min_base_price, 0)  AS min_base_price,
+  COALESCE(rt_agg.max_base_price, 0)  AS max_base_price,
+  COALESCE(rv_agg.avg_rating, 0.00)   AS avg_rating,
+  COALESCE(rv_agg.review_count, 0)    AS review_count,
+  COALESCE(am_agg.amenities_list, '') AS amenities_list
+FROM properties p
+JOIN users u ON u.id = p.host_id
+LEFT JOIN (
+  SELECT
+    property_id,
+    COUNT(*)        AS room_type_count,
+    MIN(base_price) AS min_base_price,
+    MAX(base_price) AS max_base_price
+  FROM room_types
+  GROUP BY property_id
+) rt_agg ON rt_agg.property_id = p.id
+LEFT JOIN (
+  SELECT property_id, COUNT(*) AS total_rooms
+  FROM rooms
+  GROUP BY property_id
+) rm_agg ON rm_agg.property_id = p.id
+LEFT JOIN (
+  SELECT
+    rt.property_id,
+    ROUND(AVG(rv.rating), 2) AS avg_rating,
+    COUNT(rv.id)             AS review_count
+  FROM reviews rv
+  JOIN bookings   b  ON b.id  = rv.booking_id
+  JOIN room_types rt ON rt.id = b.room_type_id
+  GROUP BY rt.property_id
+) rv_agg ON rv_agg.property_id = p.id
+LEFT JOIN (
+  SELECT
+    pa.property_id,
+    GROUP_CONCAT(a.name ORDER BY a.name SEPARATOR ', ') AS amenities_list
+  FROM property_amenities pa
+  JOIN amenities a ON a.id = pa.amenity_id
+  GROUP BY pa.property_id
+) am_agg ON am_agg.property_id = p.id;
+
+-- -----------------------------------------------------------------------------
+-- 2. v_booking_detail — Complete booking summary for Guest / Host / Admin UI
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_booking_detail AS
+SELECT
+  b.id              AS booking_id,
+  b.booking_code,
+  b.status          AS booking_status,
+  b.user_id         AS guest_id,
+  u.full_name       AS guest_name,
+  u.email           AS guest_email,
+  p.id              AS property_id,
+  p.name            AS property_name,
+  p.city,
+  p.host_id,
+  rt.id             AS room_type_id,
+  rt.name           AS room_type_name,
+  COALESCE(bn_agg.room_numbers, '') AS room_numbers,
+  b.check_in,
+  b.check_out,
+  b.night_count,
+  b.guest_count,
+  b.total_amount,
+  b.hold_expires_at,
+  b.confirmed_at,
+  b.cancelled_at,
+  b.cancellation_reason,
+  COALESCE(pay_agg.latest_payment_status, 'UNPAID') AS payment_status,
+  COALESCE(pay_agg.total_paid, 0.00)                AS total_paid,
+  rv.rating         AS review_rating,
+  b.created_at
+FROM bookings b
+JOIN users      u  ON u.id  = b.user_id
+JOIN room_types rt ON rt.id = b.room_type_id
+JOIN properties p  ON p.id  = rt.property_id
+LEFT JOIN (
+  SELECT
+    bn.booking_id,
+    GROUP_CONCAT(DISTINCT r.room_number ORDER BY r.room_number SEPARATOR ', ') AS room_numbers
+  FROM booking_nights bn
+  JOIN rooms r ON r.id = bn.room_id
+  GROUP BY bn.booking_id
+) bn_agg ON bn_agg.booking_id = b.id
+LEFT JOIN (
+  SELECT
+    p1.booking_id,
+    SUBSTRING_INDEX(GROUP_CONCAT(p1.status ORDER BY p1.id DESC), ',', 1) AS latest_payment_status,
+    SUM(CASE WHEN p1.status = 'SUCCEEDED' THEN p1.amount ELSE 0 END)     AS total_paid
+  FROM payments p1
+  GROUP BY p1.booking_id
+) pay_agg ON pay_agg.booking_id = b.id
+LEFT JOIN reviews rv ON rv.booking_id = b.id;
+
+-- -----------------------------------------------------------------------------
+-- 3. v_report_daily_revenue (FR6)
+--    System-wide daily revenue, nights sold, ADR, occupancy rate, running total
+--    (`SUM() OVER`), and 7-day moving average (`AVG() OVER`).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_daily_revenue AS
+WITH daily_agg AS (
+  SELECT
+    dps.stat_date,
+    SUM(dps.revenue)            AS daily_revenue,
+    SUM(dps.nights_sold)        AS nights_sold,
+    SUM(dps.total_rooms)        AS total_rooms,
+    SUM(dps.cancelled_bookings) AS cancelled_bookings,
+    CASE
+      WHEN SUM(dps.nights_sold) > 0
+        THEN ROUND(SUM(dps.revenue) / SUM(dps.nights_sold), 2)
+      ELSE 0.00
+    END AS adr,
+    CASE
+      WHEN SUM(dps.total_rooms) > 0
+        THEN LEAST(100.00, ROUND((SUM(dps.nights_sold) / SUM(dps.total_rooms)) * 100, 2))
+      ELSE 0.00
+    END AS avg_occupancy_rate
+  FROM daily_property_stats dps
+  GROUP BY dps.stat_date
+)
+SELECT
+  stat_date,
+  daily_revenue,
+  nights_sold,
+  total_rooms,
+  adr,
+  avg_occupancy_rate,
+  cancelled_bookings,
+  SUM(daily_revenue) OVER (
+    ORDER BY stat_date ASC
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+  ) AS running_revenue_total,
+  ROUND(
+    AVG(daily_revenue) OVER (
+      ORDER BY stat_date ASC
+      ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+    ),
+    2
+  ) AS moving_avg_7d_revenue
+FROM daily_agg;
+
+-- -----------------------------------------------------------------------------
+-- 4. v_report_daily_property_revenue (FR6)
+--    Per-property daily revenue with partitioned running total & 7-day moving avg.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_daily_property_revenue AS
+SELECT
+  dps.property_id,
+  p.name AS property_name,
+  p.city,
+  dps.stat_date,
+  dps.revenue,
+  dps.nights_sold,
+  dps.total_rooms,
+  CASE
+    WHEN dps.nights_sold > 0 THEN ROUND(dps.revenue / dps.nights_sold, 2)
+    ELSE 0.00
+  END AS adr,
+  dps.occupancy_rate,
+  dps.cancelled_bookings,
+  SUM(dps.revenue) OVER (
+    PARTITION BY dps.property_id
+    ORDER BY dps.stat_date ASC
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+  ) AS running_revenue_total,
+  ROUND(
+    AVG(dps.revenue) OVER (
+      PARTITION BY dps.property_id
+      ORDER BY dps.stat_date ASC
+      ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+    ),
+    2
+  ) AS moving_avg_7d_revenue
+FROM daily_property_stats dps
+JOIN properties p ON p.id = dps.property_id;
+
+-- -----------------------------------------------------------------------------
+-- 5. v_report_monthly_revenue (FR6)
+--    Monthly revenue, nights sold, ADR, Month-over-Month growth (`LAG`), and
+--    Year-to-Date running total (`SUM() OVER`).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_monthly_revenue AS
+WITH monthly_agg AS (
+  SELECT
+    YEAR(bn.stay_date)                      AS rev_year,
+    MONTH(bn.stay_date)                     AS rev_month,
+    DATE_FORMAT(bn.stay_date, '%Y-%m')      AS year_month_label,
+    COUNT(DISTINCT b.id)                    AS bookings_count,
+    COUNT(*)                                AS nights_sold,
+    SUM(bn.price)                           AS monthly_revenue,
+    ROUND(SUM(bn.price) / COUNT(*), 2)      AS adr
+  FROM booking_nights bn
+  JOIN bookings b ON b.id = bn.booking_id
+  WHERE b.status IN ('CONFIRMED', 'COMPLETED')
+  GROUP BY YEAR(bn.stay_date), MONTH(bn.stay_date), DATE_FORMAT(bn.stay_date, '%Y-%m')
+),
+with_lag AS (
+  SELECT
+    rev_year,
+    rev_month,
+    year_month_label,
+    bookings_count,
+    nights_sold,
+    monthly_revenue,
+    adr,
+    LAG(monthly_revenue) OVER (ORDER BY rev_year, rev_month) AS prev_month_revenue,
+    SUM(monthly_revenue) OVER (
+      PARTITION BY rev_year
+      ORDER BY rev_month ASC
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS ytd_running_revenue
+  FROM monthly_agg
+)
+SELECT
+  rev_year,
+  rev_month,
+  year_month_label,
+  bookings_count,
+  nights_sold,
+  monthly_revenue,
+  adr,
+  prev_month_revenue,
+  CASE
+    WHEN prev_month_revenue > 0
+      THEN ROUND(((monthly_revenue - prev_month_revenue) / prev_month_revenue) * 100, 2)
+    ELSE NULL
+  END AS mom_growth_pct,
+  ytd_running_revenue
+FROM with_lag;
+
+-- -----------------------------------------------------------------------------
+-- 6. v_report_annual_revenue (FR6)
+--    Annual revenue, bookings count, nights sold, ADR, and YoY growth (`LAG`).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_annual_revenue AS
+WITH annual_agg AS (
+  SELECT
+    YEAR(bn.stay_date)                 AS rev_year,
+    COUNT(DISTINCT b.id)               AS bookings_count,
+    COUNT(*)                           AS nights_sold,
+    SUM(bn.price)                      AS annual_revenue,
+    ROUND(SUM(bn.price) / COUNT(*), 2) AS adr
+  FROM booking_nights bn
+  JOIN bookings b ON b.id = bn.booking_id
+  WHERE b.status IN ('CONFIRMED', 'COMPLETED')
+  GROUP BY YEAR(bn.stay_date)
+)
+SELECT
+  rev_year,
+  bookings_count,
+  nights_sold,
+  annual_revenue,
+  adr,
+  LAG(annual_revenue) OVER (ORDER BY rev_year) AS prev_year_revenue,
+  CASE
+    WHEN LAG(annual_revenue) OVER (ORDER BY rev_year) > 0
+      THEN ROUND(
+        ((annual_revenue - LAG(annual_revenue) OVER (ORDER BY rev_year))
+          / LAG(annual_revenue) OVER (ORDER BY rev_year)) * 100,
+        2
+      )
+    ELSE NULL
+  END AS yoy_growth_pct
+FROM annual_agg;
+
+-- -----------------------------------------------------------------------------
+-- 7. v_report_occupancy_adr (FR6)
+--    Property-level Occupancy %, ADR (Average Daily Rate), and RevPAR over the
+--    last 90 days through today.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_occupancy_adr AS
+WITH inv_window AS (
+  SELECT
+    r.property_id,
+    COUNT(*)                                                AS total_room_nights,
+    SUM(CASE WHEN ra.status <> 'CLOSED' THEN 1 ELSE 0 END)  AS sellable_nights,
+    SUM(CASE WHEN ra.status =  'BOOKED' THEN 1 ELSE 0 END)  AS booked_nights,
+    SUM(CASE WHEN ra.status =  'CLOSED' THEN 1 ELSE 0 END)  AS closed_nights
+  FROM room_availability ra
+  JOIN rooms r ON r.id = ra.room_id
+  WHERE ra.stay_date BETWEEN DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND CURDATE()
+  GROUP BY r.property_id
+),
+rev_window AS (
+  SELECT
+    r.property_id,
+    SUM(bn.price) AS revenue_90d,
+    COUNT(*)      AS sold_nights_90d
+  FROM booking_nights bn
+  JOIN bookings b ON b.id = bn.booking_id
+  JOIN rooms    r ON r.id = bn.room_id
+  WHERE b.status IN ('CONFIRMED', 'COMPLETED')
+    AND bn.stay_date BETWEEN DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND CURDATE()
+  GROUP BY r.property_id
+)
+SELECT
+  p.id   AS property_id,
+  p.name AS property_name,
+  p.city,
+  COALESCE(iw.sellable_nights, 0) AS sellable_nights_90d,
+  COALESCE(iw.booked_nights, 0)   AS booked_nights_90d,
+  COALESCE(iw.closed_nights, 0)   AS closed_nights_90d,
+  COALESCE(rw.revenue_90d, 0.00)  AS revenue_90d,
+  CASE
+    WHEN COALESCE(iw.sellable_nights, 0) > 0
+      THEN ROUND((iw.booked_nights / iw.sellable_nights) * 100, 2)
+    ELSE 0.00
+  END AS occupancy_rate_pct,
+  CASE
+    WHEN COALESCE(rw.sold_nights_90d, 0) > 0
+      THEN ROUND(rw.revenue_90d / rw.sold_nights_90d, 2)
+    ELSE 0.00
+  END AS adr,
+  CASE
+    WHEN COALESCE(iw.sellable_nights, 0) > 0
+      THEN ROUND(COALESCE(rw.revenue_90d, 0.00) / iw.sellable_nights, 2)
+    ELSE 0.00
+  END AS revpar
+FROM properties p
+LEFT JOIN inv_window iw ON iw.property_id = p.id
+LEFT JOIN rev_window rw ON rw.property_id = p.id;
+
+-- -----------------------------------------------------------------------------
+-- 8. v_report_cancellation_rate (FR6)
+--    Property & monthly booking status breakdown and cancellation rate %.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_cancellation_rate AS
+SELECT
+  p.id                                                            AS property_id,
+  p.name                                                          AS property_name,
+  p.city,
+  DATE_FORMAT(b.created_at, '%Y-%m')                              AS booking_month,
+  COUNT(*)                                                        AS total_bookings,
+  SUM(CASE WHEN b.status IN ('CONFIRMED', 'COMPLETED') THEN 1 ELSE 0 END) AS successful_bookings,
+  SUM(CASE WHEN b.status = 'CANCELLED' THEN 1 ELSE 0 END)         AS cancelled_bookings,
+  SUM(CASE WHEN b.status = 'EXPIRED'   THEN 1 ELSE 0 END)         AS expired_bookings,
+  ROUND(
+    (SUM(CASE WHEN b.status = 'CANCELLED' THEN 1 ELSE 0 END) / COUNT(*)) * 100,
+    2
+  ) AS cancellation_rate_pct
+FROM bookings b
+JOIN room_types rt ON rt.id = b.room_type_id
+JOIN properties p  ON p.id  = rt.property_id
+GROUP BY p.id, p.name, p.city, DATE_FORMAT(b.created_at, '%Y-%m');
+
+-- -----------------------------------------------------------------------------
+-- 9. v_report_top_properties (FR6)
+--    Ranks properties by confirmed/completed revenue using `RANK()` and
+--    `DENSE_RANK()`, with revenue share %, ADR, and average guest rating.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_report_top_properties AS
+WITH prop_rev AS (
+  SELECT
+    p.id   AS property_id,
+    p.name AS property_name,
+    p.city,
+    COUNT(DISTINCT b.id)        AS confirmed_bookings,
+    COUNT(bn.stay_date)         AS nights_sold,
+    COALESCE(SUM(bn.price), 0)  AS total_revenue,
+    CASE
+      WHEN COUNT(bn.stay_date) > 0
+        THEN ROUND(SUM(bn.price) / COUNT(bn.stay_date), 2)
+      ELSE 0.00
+    END AS adr
+  FROM properties p
+  LEFT JOIN room_types rt ON rt.property_id = p.id
+  LEFT JOIN bookings   b  ON b.room_type_id = rt.id AND b.status IN ('CONFIRMED', 'COMPLETED')
+  LEFT JOIN booking_nights bn ON bn.booking_id = b.id
+  GROUP BY p.id, p.name, p.city
+),
+prop_reviews AS (
+  SELECT
+    rt.property_id,
+    ROUND(AVG(rv.rating), 2) AS avg_rating,
+    COUNT(rv.id)             AS review_count
+  FROM reviews rv
+  JOIN bookings   b  ON b.id  = rv.booking_id
+  JOIN room_types rt ON rt.id = b.room_type_id
+  GROUP BY rt.property_id
+)
+SELECT
+  RANK()       OVER (ORDER BY pr.total_revenue DESC) AS revenue_rank,
+  DENSE_RANK() OVER (ORDER BY pr.total_revenue DESC) AS revenue_dense_rank,
+  pr.property_id,
+  pr.property_name,
+  pr.city,
+  pr.confirmed_bookings,
+  pr.nights_sold,
+  pr.total_revenue,
+  CASE
+    WHEN SUM(pr.total_revenue) OVER () > 0
+      THEN ROUND((pr.total_revenue / SUM(pr.total_revenue) OVER ()) * 100, 2)
+    ELSE 0.00
+  END AS revenue_share_pct,
+  pr.adr,
+  COALESCE(rv.avg_rating, 0.00) AS avg_rating,
+  COALESCE(rv.review_count, 0)  AS review_count
+FROM prop_rev pr
+LEFT JOIN prop_reviews rv ON rv.property_id = pr.property_id;
+
+-- -----------------------------------------------------------------------------
+-- 10. v_audit_summary (FR7)
+--     Admin-friendly view of audit_logs joined with actor name and role.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_audit_summary AS
+SELECT
+  al.id         AS audit_id,
+  al.table_name,
+  al.record_id,
+  al.action,
+  al.changed_by AS actor_id,
+  COALESCE(u.full_name, 'SYSTEM / DIRECT SQL') AS actor_name,
+  COALESCE(u.role, 'SYSTEM')                   AS actor_role,
+  al.old_data,
+  al.new_data,
+  al.changed_at
+FROM audit_logs al
+LEFT JOIN users u ON u.id = al.changed_by;
+\end{lstlisting}
+
+\end{appendices}
+
+\end{document}
