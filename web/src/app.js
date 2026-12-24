@@ -3,6 +3,7 @@ const cookieParser = require("cookie-parser");
 const express = require("express");
 const helmet = require("helmet");
 const pinoHttp = require("pino-http");
+const { env } = require("./config/env");
 const { query } = require("./db/mysql");
 const { redis } = require("./infra/redis");
 const { errorHandler, notFound } = require("./middlewares/errors");
@@ -10,7 +11,12 @@ const { logger } = require("./shared/logger");
 
 const app = express();
 app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === "/health" } }));
-app.use(helmet());
+// Scripts and data only from this site: no inline scripts and no CDN.
+// The two HTTPS-only rules are switched on together with the secure cookie.
+app.use(helmet({
+  strictTransportSecurity: env.cookieSecure,
+  contentSecurityPolicy: { directives: { upgradeInsecureRequests: env.cookieSecure ? [] : null } },
+}));
 app.use(express.json({ limit: "50kb" }));
 app.use(cookieParser());
 

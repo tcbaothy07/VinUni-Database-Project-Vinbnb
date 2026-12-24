@@ -42,6 +42,20 @@ router.get("/host/properties", validate({ query: paging }), async (req, res) => 
   }));
 });
 
+// Everything the "manage property" page needs, also for an INACTIVE property
+router.get("/host/properties/:id", validate({ params: { id } }), async (req, res) => {
+  const propertyId = req.params.id;
+  await assertOwner(propertyId, req.user);
+  const [[property], roomTypes, rooms, amenities] = await Promise.all([
+    query("SELECT * FROM v_property_catalog WHERE property_id = ?", [propertyId]),
+    query("SELECT id, name, description, capacity, base_price FROM room_types WHERE property_id = ? ORDER BY name", [propertyId]),
+    query("SELECT id, room_type_id, room_number FROM rooms WHERE property_id = ? ORDER BY room_number", [propertyId]),
+    query(`SELECT a.id, a.code, a.name, a.icon FROM property_amenities pa
+           JOIN amenities a ON a.id = pa.amenity_id WHERE pa.property_id = ? ORDER BY a.name`, [propertyId]),
+  ]);
+  res.json({ data: { ...property, room_types: roomTypes, rooms, amenities } });
+});
+
 const saveProperty = (propertyId, userId, b) => call("sp_upsert_property",
   [propertyId, userId, b.name, b.description, b.city, b.address, b.status], ["id"]);
 

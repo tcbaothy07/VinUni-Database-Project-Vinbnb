@@ -313,6 +313,17 @@ Everyone contributes to the report, slides and demo, and presents their own part
  
 ---
  
+## Guides for the team
+
+| Guide | For | Content |
+|---|---|---|
+| [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md) | Bao Thy | Slow queries found so far, how to measure, privilege matrix, open security points |
+| [`docs/UI.md`](docs/UI.md) | Quynh Trang | Pages to build, starter code, rules that save time |
+| [`docs/TESTING.md`](docs/TESTING.md) | everyone | What is tested, what is missing, evidence for the report |
+| [`web/README.md`](web/README.md) | everyone | API reference |
+
+Work on the branch `tueanh/erd-backend-core`, or on your own branch made from it. `main` is merged at the end.
+
 ## Repository structure
  
 ```text
@@ -322,13 +333,14 @@ Everyone contributes to the report, slides and demo, and presents their own part
 │   ├── 02_seed.sql        # sample data
 │   ├── 03_objects.sql     # procedures, triggers, views, events, functions
 │   ├── 04_security.sql    # accounts, grants, encryption
-│   ├── 05_perf.sql        # indexes, partitioning, benchmarks
+│   ├── 05_perf_seed.sql   # about 700,000 inventory rows, for measuring only
+│   ├── 05_perf.sql        # before/after measurements (to be added)
 │   ├── 06_tests_part2.sql # procedure, trigger and view tests
 │   └── 06_tests_schema.sql # constraint and foreign key tests
 ├── web/                   # Node.js + Express: API, event worker, tests (UI in views/, public/)
 ├── docker/                # Debezium connector, Kafka topics
 ├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
-├── docs/                  # report, slides
+├── docs/                  # guides below, report, slides
 └── docker-compose.yml
 ```
  

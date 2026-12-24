@@ -492,7 +492,7 @@ Everyone contributes to the report, slides and demo, and presents their own part
 |---|---|---|
 | 1. Conceptual and logical design | Finished with this document | |
 | 2. Physical implementation | Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished | Web interface |
-| 3. Verification and validation | 16 object tests, 46 constraint tests and 42 API tests pass | Grant tests and end-to-end tests in the browser |
+| 3. Verification and validation | 16 object tests, 46 constraint tests and 43 API tests pass | Grant tests and end-to-end tests in the browser |
 | 4. Performance testing | Index and partition checks on the small dataset | Large dataset, before and after comparison |
 | 5. Final presentation | Not started | Report, slides and rehearsal |
 
@@ -510,7 +510,7 @@ All scripts were run from an empty MySQL 8.4 server.
 | `01_schema.sql` to `04_security.sql` load without errors | Passed |
 | `06_tests_part2.sql`: procedures, triggers, views | 16 of 16 passed |
 | `06_tests_schema.sql`: breaks CHECKs, unique keys and foreign keys on purpose | 46 of 46 passed |
-| `web/tests`: API, roles, hostile input, reports | 42 of 42 passed, with Redis and without Redis |
+| `web/tests`: API, roles, hostile input, reports | 43 of 43 passed, with Redis and without Redis |
 | 50 parallel bookings for the last room (NFR1) | 1 success, 49 rejected |
 | 10 parallel requests with one idempotency key | 1 booking, returned 10 times |
 | Partition pruning for one month of audit data | 1 of 19 partitions read |

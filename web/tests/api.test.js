@@ -116,6 +116,13 @@ describe("catalog and inventory (FR2, FR3)", () => {
     expect((await api("GET", `/properties/${id}`)).status).toBe(404);
   });
 
+  test("a host sees the rooms of an inactive property, another host does not", async () => {
+    const own = await api("GET", "/host/properties/6", { as: OTHER_HOST });
+    expect(own.body.data).toMatchObject({ status: "INACTIVE", rooms: [{ id: 27, room_number: "OLD1" }] });
+    expect(own.body.data.room_types).toHaveLength(1);
+    expect((await api("GET", "/host/properties/6", { as: HOST })).status).toBe(403);
+  });
+
   test("a room with history cannot be deleted, an amenity in use neither", async () => {
     expect((await api("DELETE", "/host/rooms/1", { as: HOST })).body.error.code).toBe("ROOM_IN_USE");
     expect((await api("DELETE", "/admin/amenities/1", { as: ADMIN })).body.error.code).toBe("AMENITY_IN_USE");

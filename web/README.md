@@ -1,5 +1,7 @@
 # Vinbnb web application
 
+Building pages? Start with [`docs/UI.md`](../docs/UI.md).
+
 Node.js 22 and Express 5. `src/server.js` is the API, `src/worker.js` reads events from Kafka.
 Start both with `docker compose up -d --build --wait` in the main folder.
 
@@ -57,6 +59,7 @@ All paths start with `/api`.
 | POST `/bookings/:id/cancel` | own | `reason` |
 | POST `/bookings/:id/review` | own, completed | `rating` 1 to 5, `comment` |
 | GET, POST `/host/properties` | HOST, ADMIN | `name`, `city`, `address`, `description`, `status` |
+| GET `/host/properties/:id` | owner, ADMIN | returns room types, rooms and amenities too, also when INACTIVE |
 | PATCH, DELETE `/host/properties/:id` | owner, ADMIN | any of the fields above |
 | PUT, DELETE `/host/properties/:id/amenities/:amenityId` | owner, ADMIN | |
 | POST `/host/properties/:id/room-types` | owner, ADMIN | `name`, `capacity`, `basePrice`, `description` |
