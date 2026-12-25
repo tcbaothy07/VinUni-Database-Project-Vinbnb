@@ -216,7 +216,7 @@ CREATE TABLE room_availability (
   booking_id BIGINT UNSIGNED NULL,
   updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (room_id, stay_date),
-  KEY idx_room_avail_date_status (stay_date, status, room_id),
+  KEY idx_room_avail_date_status (stay_date, status, room_id, price, booking_id),
   KEY idx_room_avail_booking (booking_id),
   CONSTRAINT chk_room_avail_price CHECK (price >= 0),
   CONSTRAINT chk_room_avail_booking_status CHECK (

@@ -26,8 +26,8 @@ Expected: 20, 46 and 43 passed.
 | FR7 audit | T13; `api.test.js` role change | done |
 | FR8, NFR7 events processed once | Checked by hand, see below | write down again with screenshots |
 | NFR1 last room | `booking.test.js` "50 guests" | done |
-| NFR2 grants | Checked by hand, see `PERFORMANCE_SECURITY.md` | **script missing** (Bao Thy) |
-| NFR3 performance | `sql/05_perf_seed.sql` is ready | **measurements missing** (Bao Thy) |
+| NFR2 grants | `sql/06_tests_security.sh` (55 passed) | done |
+| NFR3 performance | `sql/05_perf_seed.sql` and `sql/05_perf.sql` are ready | run on 700k dataset and record timings |
 | NFR4 constraints and foreign keys | `sql/06_tests_schema.sql` | done |
 | NFR5 fresh clone starts | `docker compose up` from an empty volume | **repeat on another computer** (everyone) |
 | NFR6 browser flows | | **missing** (Quynh Trang) |

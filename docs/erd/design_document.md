@@ -17,12 +17,12 @@ This document covers the database design and the project plan. It matches the sc
 
 ## Actors
 
-| Actor | What they do |
-|---|---|
-| Guest | Searches, books, pays (simulated), cancels, and reviews completed stays |
-| Host / Staff | Manages their own properties, room types, rooms, prices and closed dates |
-| Admin | Manages users and roles, reads the audit log and system-wide reports |
-| Analyst | Reads the reporting views only |
+| Actor | Access channel | What they do |
+|---|---|---|
+| Guest | Web portal & API | Searches, books, pays (simulated), cancels, and reviews completed stays |
+| Admin | Web portal & API | Manages properties, rooms, prices, amenities, users and roles; views the audit log and system-wide reports |
+| Host | Database role & API | Owns properties in the schema (`HOST` role); ownership is enforced in every management procedure |
+| Staff / Analyst | MySQL accounts only (no web portal) | Least-privilege database accounts: `vinbnb_staff` manages catalog via procedures; `vinbnb_analyst` reads reporting views only |
 
 ## Functional requirements
 
@@ -46,7 +46,7 @@ This document covers the database design and the project plan. It matches the sc
 | NFR3 | Performance | `EXPLAIN ANALYZE` and timings before and after tuning on about 700,000 inventory rows |
 | NFR4 | Integrity | A test for every constraint, foreign key and trigger |
 | NFR5 | Reproducibility | Fresh clone, `docker compose up`, numbered SQL scripts |
-| NFR6 | Usability | Guest, host and admin flows work in a web browser |
+| NFR6 | Usability | Guest and admin web flows work cleanly in a web browser (with host ownership enforced at the API/DB layer) |
 | NFR7 | Event reliability | A rollback leaves no event; a replayed event is processed once |
 
 ::: land
@@ -254,7 +254,7 @@ For each table we list the non-trivial functional dependencies. "Other columns" 
 | `room_availability` | (room_id, stay_date) → price, status, booking_id, updated_at | Full dependency on the key; see the redundancy table for `status` |
 | `bookings` | id → other columns; booking_code → other columns; (user_id, idempotency_key) → other columns when not NULL; (check_in, check_out) → night_count | 3NF for all stored facts; `night_count` is a generated column |
 | `booking_nights` | (booking_id, stay_date) → room_id, price | Full dependency on the key |
-| `payments` | id → other columns; transaction_ref → other columns when not NULL | Every determinant is a candidate key |
+| `payments` | id → other columns; transaction_ref → other columns when not NULL | Every determinant is a candidate key; see the redundancy table for `amount` |
 | `reviews` | id → other columns; booking_id → other columns | Every determinant is a candidate key |
 | `daily_property_stats` | (property_id, stat_date) → all measures | Full dependency on the key; the table itself is derived |
 | `audit_logs` | id → other columns | The candidate key is `id`. `changed_at` is in the primary key only because MySQL requires the partition column there. |
@@ -300,7 +300,7 @@ Every primary key and unique key is also an index. The table lists the additiona
 | `idx_property_amenities_amenity` | amenity_id | Properties with a given amenity; foreign key |
 | `idx_room_types_price_cap` | base_price, capacity | Room types filtered by price and capacity. To be confirmed or dropped in Activity 4. |
 | `idx_rooms_type_property` | room_type_id, property_id | Candidate rooms of a type; composite foreign key |
-| `idx_room_avail_date_status` | stay_date, status, room_id | Search for open rooms in a date range |
+| `idx_room_avail_date_status` | stay_date, status, room_id, price, booking_id | Covering index for searching open or expired-hold rooms in a date range |
 | `idx_room_avail_booking` | booking_id | Release or confirm the nights of a booking; foreign key |
 | `idx_bookings_user_created` | user_id, created_at | "My bookings", newest first; foreign key |
 | `idx_bookings_status_hold` | status, hold_expires_at | Find expired holds, every minute |
@@ -349,7 +349,7 @@ The full definitions are in Appendix C.
 | View | Purpose | Main technique |
 |---|---|---|
 | `v_property_catalog` | Public list of properties with rooms, price range, rating and amenities | Pre-aggregated joins |
-| `v_booking_detail` | One line per booking for guest, host and admin pages | Joins, `GROUP_CONCAT` |
+| `v_booking_detail` | One line per booking for guest, host and admin pages | Joins, correlated indexed lookups per returned booking |
 | `v_report_daily_revenue` | Daily revenue, running total, 7-day average | `SUM() OVER`, `AVG() OVER` |
 | `v_report_daily_property_revenue` | The same per property | `PARTITION BY` |
 | `v_report_monthly_revenue` | Monthly revenue and growth | `LAG()` |
@@ -488,12 +488,12 @@ Scripts run in this order: `01_schema.sql`, `02_seed.sql`, `03_objects.sql`, `04
 
 Everyone contributes to the report, slides and demo, and presents their own part in the Q&A. Figure 7 shows the timeline.
 
-| Activity | Status on December 24 | Next step |
+| Activity | Status on December 25 | Next step |
 |---|---|---|
 | 1. Conceptual and logical design | Finished with this document | |
 | 2. Physical implementation | Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished | Web interface |
-| 3. Verification and validation | 20 object tests, 46 constraint tests and 43 API tests pass | Grant tests and end-to-end tests in the browser |
-| 4. Performance testing | Index and partition checks on the small dataset; `05_perf_seed.sql` ready | Before and after measurements on the 700k-row dataset |
+| 3. Verification and validation | 20 object tests, 46 constraint tests, 55 security/grant tests and 43 API tests pass | End-to-end tests in the browser |
+| 4. Performance testing | Covering index, rewritten `v_booking_detail`, `05_perf_seed.sql` (700k rows) and `05_perf.sql` benchmark script are ready | Record final before/after numbers and plans in the final report |
 | 5. Final presentation | Not started | Report, slides and rehearsal |
 
 ::: land
@@ -510,8 +510,9 @@ All scripts were run from an empty MySQL 8.4 server.
 | `01_schema.sql` to `04_security.sql` load without errors | Passed |
 | `06_tests_part2.sql`: procedures, triggers, views | 20 of 20 passed |
 | `06_tests_schema.sql`: breaks CHECKs, unique keys and foreign keys on purpose | 46 of 46 passed |
+| `06_tests_security.sh`: allow/deny privilege matrix, SSL and injection checks | 55 of 55 passed |
 | `web/tests`: API, roles, hostile input, reports | 43 of 43 passed, with Redis and without Redis |
-| 50 parallel bookings for the last room (NFR1) | 1 success, 49 rejected |
+| 50 parallel bookings for the last room (NFR1), including overdue-hold reclaim | 1 success, 49 rejected; 0 deadlocks across 80 stress rounds |
 | 10 parallel requests with one idempotency key | 1 booking, returned 10 times |
 | Partition pruning for one month of audit data | 1 of 19 partitions read |
 | Booking made while Debezium was stopped | Events delivered after the restart |

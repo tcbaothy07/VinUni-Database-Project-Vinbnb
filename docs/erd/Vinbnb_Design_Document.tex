@@ -175,24 +175,24 @@ Schema script & \code{sql/\allowbreak{}01\_\allowbreak{}schema.\allowbreak{}sql}
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}l>{\hsize=0.672\hsize\raggedright\arraybackslash}X>{\hsize=1.328\hsize\raggedright\arraybackslash}X@{}}
 \toprule
-\textbf{Actor} & \textbf{What they do} \\
+\textbf{Actor} & \textbf{Access channel} & \textbf{What they do} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Actor} & \textbf{What they do} \\
+\textbf{Actor} & \textbf{Access channel} & \textbf{What they do} \\
 \midrule
 \endhead
 \midrule
-\multicolumn{2}{r}{\footnotesize\textit{Continued on next page}} \\
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
 \endfoot
 \bottomrule
 \endlastfoot
-Guest & Searches, books, pays (simulated), cancels, and reviews completed stays \\
-Host / Staff & Manages their own properties, room types, rooms, prices and closed dates \\
-Admin & Manages users and roles, reads the audit log and system-wide reports \\
-Analyst & Reads the reporting views only \\
+Guest & Web portal \& API & Searches, books, pays (simulated), cancels, and reviews completed stays \\
+Admin & Web portal \& API & Manages properties, rooms, prices, amenities, users and roles; views the audit log and system-wide reports \\
+Host & Database role \& API & Owns properties in the schema (\code{HOST} role); ownership is enforced in every management procedure \\
+Staff / Analyst & MySQL accounts only (no web portal) & Least-privilege database accounts: \code{vinbnb\_\allowbreak{}staff} manages catalog via procedures; \code{vinbnb\_\allowbreak{}analyst} reads reporting views only \\
 \end{xltabular}
 \endgroup
 
@@ -248,7 +248,7 @@ NFR2 & Security & Allow/deny test matrix per MySQL account; SQL injection tests 
 NFR3 & Performance & \code{EXPLAIN ANALYZE} and timings before and after tuning on about 700,000 inventory rows \\
 NFR4 & Integrity & A test for every constraint, foreign key and trigger \\
 NFR5 & Reproducibility & Fresh clone, \code{docker compose up}, numbered SQL scripts \\
-NFR6 & Usability & Guest, host and admin flows work in a web browser \\
+NFR6 & Usability & Guest and admin web flows work cleanly in a web browser (with host ownership enforced at the API/DB layer) \\
 NFR7 & Event reliability & A rollback leaves no event; a replayed event is processed once \\
 \end{xltabular}
 \endgroup
@@ -608,7 +608,7 @@ For each table we list the non-trivial functional dependencies. ``Other columns'
 \code{room\_\allowbreak{}availability} & (room\_\allowbreak{}id, stay\_\allowbreak{}date) $\rightarrow$ price, status, booking\_\allowbreak{}id, updated\_\allowbreak{}at & Full dependency on the key; see the redundancy table for \code{status} \\
 \code{bookings} & id $\rightarrow$ other columns; booking\_\allowbreak{}code $\rightarrow$ other columns; (user\_\allowbreak{}id, idempotency\_\allowbreak{}key) $\rightarrow$ other columns when not NULL; (check\_\allowbreak{}in, check\_\allowbreak{}out) $\rightarrow$ night\_\allowbreak{}count & 3NF for all stored facts; \code{night\_\allowbreak{}count} is a generated column \\
 \code{booking\_\allowbreak{}nights} & (booking\_\allowbreak{}id, stay\_\allowbreak{}date) $\rightarrow$ room\_\allowbreak{}id, price & Full dependency on the key \\
-\code{payments} & id $\rightarrow$ other columns; transaction\_\allowbreak{}ref $\rightarrow$ other columns when not NULL & Every determinant is a candidate key \\
+\code{payments} & id $\rightarrow$ other columns; transaction\_\allowbreak{}ref $\rightarrow$ other columns when not NULL & Every determinant is a candidate key; see the redundancy table for \code{amount} \\
 \code{reviews} & id $\rightarrow$ other columns; booking\_\allowbreak{}id $\rightarrow$ other columns & Every determinant is a candidate key \\
 \code{daily\_\allowbreak{}property\_\allowbreak{}stats} & (property\_\allowbreak{}id, stat\_\allowbreak{}date) $\rightarrow$ all measures & Full dependency on the key; the table itself is derived \\
 \code{audit\_\allowbreak{}logs} & id $\rightarrow$ other columns & The candidate key is \code{id}. \code{changed\_\allowbreak{}at} is in the primary key only because MySQL requires the partition column there. \\
@@ -682,7 +682,7 @@ Every primary key and unique key is also an index. The table lists the additiona
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.760\hsize\raggedright\arraybackslash}X>{\hsize=0.902\hsize\raggedright\arraybackslash}X>{\hsize=1.338\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.748\hsize\raggedright\arraybackslash}X>{\hsize=0.935\hsize\raggedright\arraybackslash}X>{\hsize=1.317\hsize\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Index} & \textbf{Columns} & \textbf{Query it serves} \\
 \midrule
@@ -702,7 +702,7 @@ Every primary key and unique key is also an index. The table lists the additiona
 \code{idx\_\allowbreak{}property\_\allowbreak{}amenities\_\allowbreak{}amenity} & amenity\_\allowbreak{}id & Properties with a given amenity; foreign key \\
 \code{idx\_\allowbreak{}room\_\allowbreak{}types\_\allowbreak{}price\_\allowbreak{}cap} & base\_\allowbreak{}price, capacity & Room types filtered by price and capacity. To be confirmed or dropped in Activity 4. \\
 \code{idx\_\allowbreak{}rooms\_\allowbreak{}type\_\allowbreak{}property} & room\_\allowbreak{}type\_\allowbreak{}id, property\_\allowbreak{}id & Candidate rooms of a type; composite foreign key \\
-\code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}date\_\allowbreak{}status} & stay\_\allowbreak{}date, status, room\_\allowbreak{}id & Search for open rooms in a date range \\
+\code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}date\_\allowbreak{}status} & stay\_\allowbreak{}date, status, room\_\allowbreak{}id, price, booking\_\allowbreak{}id & Covering index for searching open or expired-hold rooms in a date range \\
 \code{idx\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking} & booking\_\allowbreak{}id & Release or confirm the nights of a booking; foreign key \\
 \code{idx\_\allowbreak{}bookings\_\allowbreak{}user\_\allowbreak{}created} & user\_\allowbreak{}id, created\_\allowbreak{}at & ``My bookings'', newest first; foreign key \\
 \code{idx\_\allowbreak{}bookings\_\allowbreak{}status\_\allowbreak{}hold} & status, hold\_\allowbreak{}expires\_\allowbreak{}at & Find expired holds, every minute \\
@@ -786,7 +786,7 @@ The full definitions are in Appendix C.
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.876\hsize\raggedright\arraybackslash}X>{\hsize=1.381\hsize\raggedright\arraybackslash}X>{\hsize=0.743\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.763\hsize\raggedright\arraybackslash}X>{\hsize=1.203\hsize\raggedright\arraybackslash}X>{\hsize=1.034\hsize\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{View} & \textbf{Purpose} & \textbf{Main technique} \\
 \midrule
@@ -801,7 +801,7 @@ The full definitions are in Appendix C.
 \bottomrule
 \endlastfoot
 \code{v\_\allowbreak{}property\_\allowbreak{}catalog} & Public list of properties with rooms, price range, rating and amenities & Pre-aggregated joins \\
-\code{v\_\allowbreak{}booking\_\allowbreak{}detail} & One line per booking for guest, host and admin pages & Joins, \code{GROUP\_\allowbreak{}CONCAT} \\
+\code{v\_\allowbreak{}booking\_\allowbreak{}detail} & One line per booking for guest, host and admin pages & Joins, correlated indexed lookups per returned booking \\
 \code{v\_\allowbreak{}report\_\allowbreak{}daily\_\allowbreak{}revenue} & Daily revenue, running total, 7-day average & \code{SUM() OVER}, \code{AVG() OVER} \\
 \code{v\_\allowbreak{}report\_\allowbreak{}daily\_\allowbreak{}property\_\allowbreak{}revenue} & The same per property & \code{PARTITION BY} \\
 \code{v\_\allowbreak{}report\_\allowbreak{}monthly\_\allowbreak{}revenue} & Monthly revenue and growth & \code{LAG()} \\
@@ -1074,13 +1074,13 @@ Everyone contributes to the report, slides and demo, and presents their own part
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.711\hsize\raggedright\arraybackslash}X>{\hsize=1.352\hsize\raggedright\arraybackslash}X>{\hsize=0.937\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.671\hsize\raggedright\arraybackslash}X>{\hsize=1.356\hsize\raggedright\arraybackslash}X>{\hsize=0.973\hsize\raggedright\arraybackslash}X@{}}
 \toprule
-\textbf{Activity} & \textbf{Status on December 24} & \textbf{Next step} \\
+\textbf{Activity} & \textbf{Status on December 25} & \textbf{Next step} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Activity} & \textbf{Status on December 24} & \textbf{Next step} \\
+\textbf{Activity} & \textbf{Status on December 25} & \textbf{Next step} \\
 \midrule
 \endhead
 \midrule
@@ -1090,8 +1090,8 @@ Everyone contributes to the report, slides and demo, and presents their own part
 \endlastfoot
 1. Conceptual and logical design & Finished with this document &  \\
 2. Physical implementation & Schema, seed, procedures, triggers, views, accounts, backend API, Redis and event pipeline are finished & Web interface \\
-3. Verification and validation & 20 object tests, 46 constraint tests and 43 API tests pass & Grant tests and end-to-end tests in the browser \\
-4. Performance testing & Index and partition checks on the small dataset; \code{05\_\allowbreak{}perf\_\allowbreak{}seed.\allowbreak{}sql} ready & Before and after measurements on the 700k-row dataset \\
+3. Verification and validation & 20 object tests, 46 constraint tests, 55 security/grant tests and 43 API tests pass & End-to-end tests in the browser \\
+4. Performance testing & Covering index, rewritten \code{v\_\allowbreak{}booking\_\allowbreak{}detail}, \code{05\_\allowbreak{}perf\_\allowbreak{}seed.\allowbreak{}sql} (700k rows) and \code{05\_\allowbreak{}perf.\allowbreak{}sql} benchmark script are ready & Record final before/after numbers and plans in the final report \\
 5. Final presentation & Not started & Report, slides and rehearsal \\
 \end{xltabular}
 \endgroup
@@ -1111,7 +1111,7 @@ All scripts were run from an empty MySQL 8.4 server.
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=1.140\hsize\raggedright\arraybackslash}X>{\hsize=0.860\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=1.073\hsize\raggedright\arraybackslash}X>{\hsize=0.927\hsize\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Check} & \textbf{Result} \\
 \midrule
@@ -1128,8 +1128,9 @@ All scripts were run from an empty MySQL 8.4 server.
 \code{01\_\allowbreak{}schema.\allowbreak{}sql} to \code{04\_\allowbreak{}security.\allowbreak{}sql} load without errors & Passed \\
 \code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql}: procedures, triggers, views & 20 of 20 passed \\
 \code{06\_\allowbreak{}tests\_\allowbreak{}schema.\allowbreak{}sql}: breaks CHECKs, unique keys and foreign keys on purpose & 46 of 46 passed \\
+\code{06\_\allowbreak{}tests\_\allowbreak{}security.\allowbreak{}sh}: allow/deny privilege matrix, SSL and injection checks & 55 of 55 passed \\
 \code{web/\allowbreak{}tests}: API, roles, hostile input, reports & 43 of 43 passed, with Redis and without Redis \\
-50 parallel bookings for the last room (NFR1) & 1 success, 49 rejected \\
+50 parallel bookings for the last room (NFR1), including overdue-hold reclaim & 1 success, 49 rejected; 0 deadlocks across 80 stress rounds \\
 10 parallel requests with one idempotency key & 1 booking, returned 10 times \\
 Partition pruning for one month of audit data & 1 of 19 partitions read \\
 Booking made while Debezium was stopped & Events delivered after the restart \\
@@ -1645,7 +1646,7 @@ CREATE TABLE room_availability (
   booking_id BIGINT UNSIGNED NULL,
   updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (room_id, stay_date),
-  KEY idx_room_avail_date_status (stay_date, status, room_id),
+  KEY idx_room_avail_date_status (stay_date, status, room_id, price, booking_id),
   KEY idx_room_avail_booking (booking_id),
   CONSTRAINT chk_room_avail_price CHECK (price >= 0),
   CONSTRAINT chk_room_avail_booking_status CHECK (
@@ -1898,6 +1899,8 @@ LEFT JOIN (
 
 -- -----------------------------------------------------------------------------
 -- 2. v_booking_detail — Complete booking summary for Guest / Host / Admin UI
+--    Uses correlated indexed lookups so filtering by booking_id or guest_id
+--    only evaluates subqueries for the returned rows (avoids full-table GROUP BY).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_booking_detail AS
 SELECT
@@ -1913,7 +1916,12 @@ SELECT
   p.host_id,
   rt.id             AS room_type_id,
   rt.name           AS room_type_name,
-  COALESCE(bn_agg.room_numbers, '') AS room_numbers,
+  COALESCE((
+    SELECT GROUP_CONCAT(DISTINCT r.room_number ORDER BY r.room_number SEPARATOR ', ')
+    FROM booking_nights bn
+    JOIN rooms r ON r.id = bn.room_id
+    WHERE bn.booking_id = b.id
+  ), '') AS room_numbers,
   b.check_in,
   b.check_out,
   b.night_count,
@@ -1923,30 +1931,25 @@ SELECT
   b.confirmed_at,
   b.cancelled_at,
   b.cancellation_reason,
-  COALESCE(pay_agg.latest_payment_status, 'UNPAID') AS payment_status,
-  COALESCE(pay_agg.total_paid, 0.00)                AS total_paid,
+  COALESCE((
+    SELECT p1.status
+    FROM payments p1
+    WHERE p1.booking_id = b.id
+    ORDER BY p1.id DESC
+    LIMIT 1
+  ), 'UNPAID') AS payment_status,
+  COALESCE((
+    SELECT SUM(p1.amount)
+    FROM payments p1
+    WHERE p1.booking_id = b.id
+      AND p1.status = 'SUCCEEDED'
+  ), 0.00) AS total_paid,
   rv.rating         AS review_rating,
   b.created_at
 FROM bookings b
 JOIN users      u  ON u.id  = b.user_id
 JOIN room_types rt ON rt.id = b.room_type_id
 JOIN properties p  ON p.id  = rt.property_id
-LEFT JOIN (
-  SELECT
-    bn.booking_id,
-    GROUP_CONCAT(DISTINCT r.room_number ORDER BY r.room_number SEPARATOR ', ') AS room_numbers
-  FROM booking_nights bn
-  JOIN rooms r ON r.id = bn.room_id
-  GROUP BY bn.booking_id
-) bn_agg ON bn_agg.booking_id = b.id
-LEFT JOIN (
-  SELECT
-    p1.booking_id,
-    SUBSTRING_INDEX(GROUP_CONCAT(p1.status ORDER BY p1.id DESC), ',', 1) AS latest_payment_status,
-    SUM(CASE WHEN p1.status = 'SUCCEEDED' THEN p1.amount ELSE 0 END)     AS total_paid
-  FROM payments p1
-  GROUP BY p1.booking_id
-) pay_agg ON pay_agg.booking_id = b.id
 LEFT JOIN reviews rv ON rv.booking_id = b.id;
 
 -- -----------------------------------------------------------------------------

@@ -190,9 +190,13 @@ END$$
 --   Atomically reserves one physical room for all nights in [p_check_in, p_check_out)
 --   with a 15-minute HELD lock.
 --   Concurrency guarantee:
---     - Iterates physical rooms in deterministic r.id ASC order.
---     - Locks each candidate room's stay dates via `SELECT ... FOR UPDATE` on
---       the clustered PK (room_id, stay_date) -> deadlock-free across all races.
+--     - Locks the single `room_types` row by PK before reclaiming expired holds
+--       or scanning rooms, so competing bookings for the same room type
+--       serialize without InnoDB lock-order/gap-lock deadlocks while other room
+--       types remain fully parallel.
+--     - Iterates physical rooms in deterministic r.id ASC order and locks each
+--       candidate room's stay dates via `SELECT ... FOR UPDATE` on the clustered
+--       PK (room_id, stay_date).
 --     - Conditionally updates `WHERE status = 'OPEN'` and verifies ROW_COUNT().
 --     - Writes immutable nightly prices into `booking_nights`.
 --   Idempotency guarantee:
@@ -218,6 +222,7 @@ proc: BEGIN
   DECLARE v_nights            INT DEFAULT 0;
   DECLARE v_user_status       VARCHAR(20);
   DECLARE v_capacity          INT UNSIGNED;
+  DECLARE v_property_id       BIGINT UNSIGNED;
   DECLARE v_property_status   VARCHAR(20);
   DECLARE v_candidate_room_id BIGINT UNSIGNED;
   DECLARE v_assigned_room_id  BIGINT UNSIGNED DEFAULT NULL;
@@ -312,17 +317,23 @@ proc: BEGIN
       SET MESSAGE_TEXT = 'INVALID_GUEST_COUNT: guest_count must be at least 1.';
   END IF;
 
-  -- Verify active property & capacity
-  SELECT rt.capacity, p.status
-  INTO v_capacity, v_property_status
+  -- Lock the target room_type row by PK to serialize competing bookings for the
+  -- same room type before reclaiming overdue holds or locking room_availability.
+  SELECT rt.capacity, rt.property_id
+  INTO v_capacity, v_property_id
   FROM room_types rt
-  JOIN properties p ON p.id = rt.property_id
-  WHERE rt.id = p_room_type_id;
+  WHERE rt.id = p_room_type_id
+  FOR UPDATE;
 
   IF v_capacity IS NULL THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'ROOM_TYPE_NOT_FOUND: Requested room type does not exist.';
   END IF;
+
+  SELECT p.status
+  INTO v_property_status
+  FROM properties p
+  WHERE p.id = v_property_id;
 
   IF v_property_status <> 'ACTIVE' THEN
     SIGNAL SQLSTATE '45000'
@@ -2263,6 +2274,8 @@ LEFT JOIN (
 
 -- -----------------------------------------------------------------------------
 -- 2. v_booking_detail — Complete booking summary for Guest / Host / Admin UI
+--    Uses correlated indexed lookups so filtering by booking_id or guest_id
+--    only evaluates subqueries for the returned rows (avoids full-table GROUP BY).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_booking_detail AS
 SELECT
@@ -2278,7 +2291,12 @@ SELECT
   p.host_id,
   rt.id             AS room_type_id,
   rt.name           AS room_type_name,
-  COALESCE(bn_agg.room_numbers, '') AS room_numbers,
+  COALESCE((
+    SELECT GROUP_CONCAT(DISTINCT r.room_number ORDER BY r.room_number SEPARATOR ', ')
+    FROM booking_nights bn
+    JOIN rooms r ON r.id = bn.room_id
+    WHERE bn.booking_id = b.id
+  ), '') AS room_numbers,
   b.check_in,
   b.check_out,
   b.night_count,
@@ -2288,30 +2306,25 @@ SELECT
   b.confirmed_at,
   b.cancelled_at,
   b.cancellation_reason,
-  COALESCE(pay_agg.latest_payment_status, 'UNPAID') AS payment_status,
-  COALESCE(pay_agg.total_paid, 0.00)                AS total_paid,
+  COALESCE((
+    SELECT p1.status
+    FROM payments p1
+    WHERE p1.booking_id = b.id
+    ORDER BY p1.id DESC
+    LIMIT 1
+  ), 'UNPAID') AS payment_status,
+  COALESCE((
+    SELECT SUM(p1.amount)
+    FROM payments p1
+    WHERE p1.booking_id = b.id
+      AND p1.status = 'SUCCEEDED'
+  ), 0.00) AS total_paid,
   rv.rating         AS review_rating,
   b.created_at
 FROM bookings b
 JOIN users      u  ON u.id  = b.user_id
 JOIN room_types rt ON rt.id = b.room_type_id
 JOIN properties p  ON p.id  = rt.property_id
-LEFT JOIN (
-  SELECT
-    bn.booking_id,
-    GROUP_CONCAT(DISTINCT r.room_number ORDER BY r.room_number SEPARATOR ', ') AS room_numbers
-  FROM booking_nights bn
-  JOIN rooms r ON r.id = bn.room_id
-  GROUP BY bn.booking_id
-) bn_agg ON bn_agg.booking_id = b.id
-LEFT JOIN (
-  SELECT
-    p1.booking_id,
-    SUBSTRING_INDEX(GROUP_CONCAT(p1.status ORDER BY p1.id DESC), ',', 1) AS latest_payment_status,
-    SUM(CASE WHEN p1.status = 'SUCCEEDED' THEN p1.amount ELSE 0 END)     AS total_paid
-  FROM payments p1
-  GROUP BY p1.booking_id
-) pay_agg ON pay_agg.booking_id = b.id
 LEFT JOIN reviews rv ON rv.booking_id = b.id;
 
 -- -----------------------------------------------------------------------------
