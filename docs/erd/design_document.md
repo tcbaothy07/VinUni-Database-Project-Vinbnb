@@ -184,7 +184,7 @@ Example: a guest wants December 20 to 22, which is two nights.
 | Room A | OPEN | HELD | No, one night is missing |
 | Room B | OPEN | OPEN | Yes, the same room is open on every night |
 
-1. `sp_create_booking` goes through the rooms of the requested type in `id` order and locks the needed nights with `SELECT ... FOR UPDATE`. Every transaction takes the locks in the same order, which avoids deadlocks between competing bookings.
+1. `sp_create_booking` first locks the row of the requested room type, so competing bookings for that type run one after the other. It releases overdue holds for these dates, then goes through the rooms in `id` order and locks the needed nights with `SELECT ... FOR UPDATE`. This fixed order avoids deadlocks between competing bookings.
 2. It picks the first room that is `OPEN` on every night, inserts the booking, and updates the rows to `HELD` with the condition `status = 'OPEN'`.
 3. If the number of changed rows differs from the number of nights, everything is rolled back.
 4. A second guest waits for the lock, then finds no open room and receives `ROOM_UNAVAILABLE`.
@@ -368,7 +368,7 @@ The schema is supported by 21 booking, catalog and reporting procedures, 2 funct
 | One row per room per night | A date range in `bookings`, checked for overlaps | MySQL has no exclusion constraint, so an overlap check in code can be passed by two transactions at once. A primary key cannot. |
 | Physical rooms, not a counter per type | "3 rooms left" per date | A counter can say one room is free each night while no single room is free for the whole stay. |
 | Rows created 365 days ahead | Create rows when a booking arrives | Existing rows can be locked, and each night can have its own price. The cost is 365 rows per room per year, which we accept. |
-| Row locks (`FOR UPDATE`) | `SERIALIZABLE` isolation | It locks only the needed nights, not everything the transaction reads. |
+| Row locks (`FOR UPDATE`) | `SERIALIZABLE` isolation | It locks one room type and the needed nights, not everything the transaction reads. Other room types can be booked at the same time. |
 | 15-minute `HELD` state | Block the room only after payment | Two guests would otherwise pay for the same room. |
 | Rules in keys and CHECKs first, then triggers and procedures | Rules only in the web application | The rules also hold for scripts and direct SQL. |
 | `RESTRICT` on bookings, nights and payments | `CASCADE` everywhere | Financial history cannot disappear by accident. Accounts and properties have a status for "no longer active". |
