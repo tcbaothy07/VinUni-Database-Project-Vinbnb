@@ -43,12 +43,12 @@ The core question: **how can many guests compete for the last room without it be
  
 ### Actors
  
-| Actor | Description |
-|---|---|
-| Guest | Searches, books, pays (simulated), cancels and reviews completed stays |
-| Host / Staff | Manages their own properties, rooms, prices and closed dates |
-| Admin | Manages users and roles, views the audit log and system-wide reports |
-| Analyst | Read-only access to reporting views |
+| Actor | Access channel | Description |
+|---|---|---|
+| Guest | Web portal & API | Searches, books, pays (simulated), cancels and reviews completed stays |
+| Admin | Web portal & API | Manages properties, rooms, prices, amenities, users and roles; views the audit log and system-wide reports |
+| Host | Database role & API | Owns properties in the schema (`HOST` role); ownership is enforced in every management procedure |
+| Staff / Analyst | MySQL accounts only (no web portal) | Least-privilege database accounts: `vinbnb_staff` manages catalog via procedures; `vinbnb_analyst` reads reporting views only |
  
 ### Functional requirements
  
@@ -72,7 +72,7 @@ The core question: **how can many guests compete for the last room without it be
 | NFR3 | **Performance** | `EXPLAIN ANALYZE` and timings before/after tuning on about 700k inventory rows |
 | NFR4 | **Integrity** | Test script for every constraint, foreign key and trigger |
 | NFR5 | **Reproducibility** | Fresh clone, `docker compose up` and numbered SQL scripts |
-| NFR6 | **Usability** | Guest, host and admin flows work in a web browser |
+| NFR6 | **Usability** | Guest and admin web flows work in a web browser (with host ownership enforced at the API/DB layer) |
 | NFR7 | **Event reliability** | Rollback leaves no event; replayed events are processed once |
  
 ---

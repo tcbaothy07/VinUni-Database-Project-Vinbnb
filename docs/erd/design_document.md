@@ -1,6 +1,6 @@
 # Overview
 
-Vinbnb is a booking and property management system for small hotels and homestays. Hosts manage properties, rooms, nightly prices and closed dates. Guests search for a room, hold it for 15 minutes, pay (simulated), and review the stay afterwards.
+Vinbnb is a booking and property management system for small hotels and homestays. Hosts and administrators manage properties, rooms, nightly prices and closed dates. Guests search for a room, hold it for 15 minutes, pay (simulated), and review the stay afterwards.
 
 One question shapes the whole database: **how can many guests compete for the last room without it being sold twice?** The answer is a table with one row per physical room per night. Booking a stay means locking and updating those rows inside one transaction.
 
@@ -483,7 +483,7 @@ Scripts run in this order: `01_schema.sql`, `02_seed.sql`, `03_objects.sql`, `04
 |---|---|---|---|
 | Vu Hoang Tue Anh | V202401619 | Requirements, ERD, normalization, data dictionary; backend core; Redis, Debezium and Kafka | This document, `06_tests_schema.sql`, backend API, event pipeline |
 | Nguyen Tan Phuc | V202502033 | DDL, procedures, triggers, views, events, functions, reporting queries | `01_schema.sql`, `03_objects.sql`, `03_reporting_queries.sql`, `06_tests_part2.sql` |
-| Tran Cao Bao Thy | V202502523 | Seed data, security, performance | `02_seed.sql`, `04_security.sql`, `05_perf.sql` |
+| Tran Cao Bao Thy | V202502523 | Seed data, security, performance | `02_seed.sql`, `04_security.sql`, `05_perf.sql`, `06_tests_security.sh`, `07_demo_injection.sql` |
 | Nguyen Thi Quynh Trang | V202502665 | Web interface, dashboard, end-to-end testing | Web application, test report |
 
 Everyone contributes to the report, slides and demo, and presents their own part in the Q&A. Figure 7 shows the timeline.

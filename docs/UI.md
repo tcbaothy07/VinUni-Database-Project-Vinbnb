@@ -21,7 +21,7 @@ This way the app runs without Redis, which is fine: only the cache is missing. C
 
 ## Pages
 
-Build them in this order. After step 2 there is already a complete demo.
+The web UI focuses on **two main flows: Guest and Admin** (Staff and Analyst are MySQL-only accounts; no separate Host portal is required — Admin manages properties, rooms, prices and calendar through the `/api/host/*` endpoints, which also work if logged in as a `HOST`). Build them in this order; after step 2 there is already a complete demo.
 
 | Step | Page | Calls (all under `/api`) |
 |---|---|---|
@@ -30,10 +30,10 @@ Build them in this order. After step 2 there is already a complete demo.
 | 1 | Property page with room types and reviews | `/properties/:id` |
 | 1 | Book, then pay with a 15-minute countdown | POST `/bookings`, `/bookings/:id/payments` |
 | 1 | My bookings: cancel, review | `/bookings`, `/bookings/:id/cancel`, `/bookings/:id/review` |
-| 2 | Dashboard: charts, KPI, CSV | `/reports/*` |
-| 2 | Host: list, add, edit and delete properties, room types, rooms | `/host/properties`, `/host/properties/:id`, `/host/room-types/:id`, `/host/rooms/:id` |
-| 3 | Host: calendar with prices and closed dates | `/host/properties/:id/calendar`, `/prices`, `/closed` |
-| 3 | Admin: users, audit log, amenities | `/admin/*` |
+| 2 | Admin dashboard: charts, KPI, CSV | `/reports/*` |
+| 2 | Admin catalog: list, add, edit and delete properties, room types, rooms | `/host/properties`, `/host/properties/:id`, `/host/room-types/:id`, `/host/rooms/:id` |
+| 3 | Admin calendar: nightly prices and closed dates | `/host/properties/:id/calendar`, `/prices`, `/closed` |
+| 3 | Admin system: users, audit log, amenities | `/admin/*` |
 | 3 | Profile with phone number | `/me`, `/me/phone` |
 
 Charts that match the reports: line for `daily-revenue` (revenue and 7-day average), bars for `monthly-revenue`, horizontal bars for `top-properties`, bars for `occupancy` and `cancellation`.

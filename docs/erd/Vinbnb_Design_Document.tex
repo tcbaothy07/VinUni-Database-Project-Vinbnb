@@ -140,7 +140,7 @@ VinUniversity, December 25, 2026\par}
 
 \section{Overview}
 
-Vinbnb is a booking and property management system for small hotels and homestays. Hosts manage properties, rooms, nightly prices and closed dates. Guests search for a room, hold it for 15 minutes, pay (simulated), and review the stay afterwards.
+Vinbnb is a booking and property management system for small hotels and homestays. Hosts and administrators manage properties, rooms, nightly prices and closed dates. Guests search for a room, hold it for 15 minutes, pay (simulated), and review the stay afterwards.
 
 One question shapes the whole database: \textbf{how can many guests compete for the last room without it being sold twice?} The answer is a table with one row per physical room per night. Booking a stay means locking and updating those rows inside one transaction.
 
@@ -1049,7 +1049,7 @@ Scripts run in this order: \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \cod
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.584\hsize\raggedright\arraybackslash}Xl>{\hsize=1.268\hsize\raggedright\arraybackslash}X>{\hsize=1.148\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.567\hsize\raggedright\arraybackslash}Xl>{\hsize=1.231\hsize\raggedright\arraybackslash}X>{\hsize=1.202\hsize\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Member} & \textbf{Student ID} & \textbf{Responsibility} & \textbf{Deliverables} \\
 \midrule
@@ -1065,7 +1065,7 @@ Scripts run in this order: \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \cod
 \endlastfoot
 Vu Hoang Tue Anh & V202401619 & Requirements, ERD, normalization, data dictionary; backend core; Redis, Debezium and Kafka & This document, \code{06\_\allowbreak{}tests\_\allowbreak{}schema.\allowbreak{}sql}, backend API, event pipeline \\
 Nguyen Tan Phuc & V202502033 & DDL, procedures, triggers, views, events, functions, reporting queries & \code{01\_\allowbreak{}schema.\allowbreak{}sql}, \code{03\_\allowbreak{}objects.\allowbreak{}sql}, \code{03\_\allowbreak{}reporting\_\allowbreak{}queries.\allowbreak{}sql}, \code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql} \\
-Tran Cao Bao Thy & V202502523 & Seed data, security, performance & \code{02\_\allowbreak{}seed.\allowbreak{}sql}, \code{04\_\allowbreak{}security.\allowbreak{}sql}, \code{05\_\allowbreak{}perf.\allowbreak{}sql} \\
+Tran Cao Bao Thy & V202502523 & Seed data, security, performance & \code{02\_\allowbreak{}seed.\allowbreak{}sql}, \code{04\_\allowbreak{}security.\allowbreak{}sql}, \code{05\_\allowbreak{}perf.\allowbreak{}sql}, \code{06\_\allowbreak{}tests\_\allowbreak{}security.\allowbreak{}sh}, \code{07\_\allowbreak{}demo\_\allowbreak{}injection.\allowbreak{}sql} \\
 Nguyen Thi Quynh Trang & V202502665 & Web interface, dashboard, end-to-end testing & Web application, test report \\
 \end{xltabular}
 \endgroup
