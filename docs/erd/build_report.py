@@ -81,6 +81,8 @@ PREAMBLE = r"""\documentclass[11pt,a4paper]{article}
 \definecolor{ink}{HTML}{111111}
 \definecolor{muted}{HTML}{4A5260}
 \definecolor{linkblue}{HTML}{1B3F73}
+\definecolor{covernavy}{HTML}{1E325C}
+\definecolor{coverred}{HTML}{9B342B}
 \definecolor{sqlkw}{HTML}{1B3F73}
 \definecolor{sqlstr}{HTML}{8C2D19}
 \definecolor{sqlcom}{HTML}{5C6670}
@@ -151,41 +153,59 @@ PREAMBLE = r"""\documentclass[11pt,a4paper]{article}
 COVER = r"""\hypersetup{pageanchor=false}
 \begin{titlepage}
 \thispagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[line width=1.1pt, draw=covernavy]
+    ($(current page.north west)+(11mm,-11mm)$)
+    rectangle
+    ($(current page.south east)+(-11mm,11mm)$);
+\end{tikzpicture}
 \centering
-\vspace*{14mm}
-\includegraphics[width=44mm]{png/vinuni-logo.png}
+\vspace*{-3mm}
+{\large\color{covernavy} VINUNIVERSITY\par}
+\vspace{3.5mm}
+{\large\bfseries\color{covernavy} COLLEGE OF ENGINEERING AND COMPUTER SCIENCE\par}
+\vspace{4.5mm}
+{\color{covernavy}\rule{0.84\textwidth}{0.6pt}\par}
 
-\vspace{16mm}
-{\normalsize COMP3030 -- Databases and Database Systems (Fall 2026)\par}
+\vspace{9mm}
+\includegraphics[width=82mm]{png/vinuni-logo-horizontal.png}\par
+
+\vspace{13mm}
+{\fontsize{21}{26}\selectfont\bfseries\color{coverred}\addfontfeature{LetterSpace=5} DATABASE DESIGN DOCUMENT\par}
+
+\vspace{11mm}
+{\fontsize{19}{26}\selectfont\bfseries Vinbnb: A Hotel Booking and Property\\Management Database System\par}
 
 \vspace{10mm}
-\noindent\rule{\textwidth}{0.6pt}
+{\normalsize\itshape Submitted in partial fulfillment of the requirements for the course\par}
+\vspace{3mm}
+{\normalsize\bfseries COMP3030 - Databases and Database Systems\par}
 
-\vspace{12mm}
-{\fontsize{26}{32}\selectfont\bfseries Vinbnb\par}
-\vspace{4mm}
-{\large Database Design Document\par}
-\vspace{2mm}
-{\normalsize Group 12\par}
+\vspace{13mm}
+{\large\bfseries\itshape\color{covernavy} Group 12\par}
+\vspace{5mm}
+{\renewcommand{\arraystretch}{1.35}%
+\begin{tabular}{@{}p{56mm}l@{}}
+\textbf{Vu Hoang Tue Anh} & \textbf{V202401619} \\
+\textbf{Nguyen Tan Phuc} & \textbf{V202502033} \\
+\textbf{Tran Cao Bao Thy} & \textbf{V202502523} \\
+\textbf{Nguyen Thi Quynh Trang} & \textbf{V202502665} \\
+\end{tabular}\par}
 
-\vspace{12mm}
-\noindent\rule{\textwidth}{0.6pt}
+\vspace{13mm}
+{\normalsize\itshape Under the supervision of\par}
+\vspace{2.5mm}
+{\normalsize\bfseries\color{covernavy} Dr. Le Duy Dung\par}
 
-\vspace{16mm}
-\begin{tabular}{@{}p{58mm}l@{}}
-\textbf{Name} & \textbf{Student ID} \\
-\midrule
-Vu Hoang Tue Anh & V202401619 \\
-Nguyen Tan Phuc & V202502033 \\
-Tran Cao Bao Thy & V202502523 \\
-Nguyen Thi Quynh Trang & V202502665 \\
-\end{tabular}
-
-\vspace{16mm}
-{\normalsize \textbf{Instructor:} Dr. Le Duy Dung\par}
+\vspace{7mm}
+{\normalsize\itshape Teaching Assistants\par}
+\vspace{2.5mm}
+{\normalsize\bfseries\color{covernavy} Nguyen Xuan Tung, Nguyen Thi Ha Lan\par}
 
 \vfill
-{\normalsize December 25, 2026\par}
+{\normalsize\bfseries\color{covernavy} Hanoi, December 26, 2026\par}
+\vspace*{4mm}
 \end{titlepage}
 \hypersetup{pageanchor=true}
 
