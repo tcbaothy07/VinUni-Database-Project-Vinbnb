@@ -118,6 +118,7 @@ Run the tests on a fresh database, in this order:
 for f in 06_tests_part2 06_tests_schema; do
   docker compose exec -T mysql mysql -uroot -p'Dev_Root_2026!' -t vinbnb < sql/$f.sql
 done
+bash sql/06_tests_security.sh
 cd web && npm install && npm test
 ```
  
@@ -261,7 +262,7 @@ sequenceDiagram
 | MySQL account | Privileges |
 |---|---|
 | `vinbnb_admin` | Full privileges on the `vinbnb` schema |
-| `vinbnb_app` | `EXECUTE` on procedures and `SELECT` on catalog views; no direct update of bookings or inventory |
+| `vinbnb_app` | `EXECUTE` on 22 procedures; `SELECT` on catalog tables, views and reports, and on `users` without password or phone; `INSERT` only into `consumer_inbox`; no direct change of bookings, payments or inventory |
 | `vinbnb_analyst` | `SELECT` on reporting views only |
 | `vinbnb_staff` | Column-level `SELECT` on users (no password or phone); own catalog through procedures |
 | `vinbnb_cdc` | Debezium only: `REPLICATION SLAVE`, `REPLICATION CLIENT`, `RELOAD`, `SHOW DATABASES`, `SELECT` on `outbox_events` |
@@ -301,15 +302,15 @@ Everyone contributes to the report, slides and demo, and presents their own part
  
 ## Project timeline
  
-| Date (2026) | Milestone | Activities |
+| Date | Milestone | Activities |
 |---|---|---|
 | **Sun, Dec 13** | Topic registration | Finalize topic, requirements and README |
 | Dec 14–18 | Design | ERD draft, normalization, first DDL, repository and Docker setup |
 | Dec 19–24 | Implementation | Schema, seed data, MySQL objects, security, outbox, Debezium, Kafka, web UI |
-| **Fri, Dec 25** | Design document | Final ERD, DDL scripts and task division |
-| Dec 25–26 | Testing and tuning | Constraint, grant, concurrency and replay tests; `EXPLAIN` before/after |
-| **Sun, Dec 27** | Final submission | Report, slides and code |
-| **Mon, Dec 28** | Presentation | Demo: CRUD, concurrent booking, Kafka event, reports, permissions, performance |
+| **Mon, Dec 28** | Design document | Final ERD, DDL scripts and task division |
+| Dec 29–31 | Testing and tuning | Constraint, grant, concurrency and replay tests; `EXPLAIN` before/after |
+| **Fri, Jan 1, 2027** | Final submission | Report, slides and code |
+| **Mon, Jan 4 and Fri, Jan 8, 2027** | Presentation and Q&A | Demo: CRUD, concurrent booking, Kafka event, reports, permissions, performance |
  
 ---
  
@@ -334,9 +335,11 @@ Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` 
 │   ├── 03_objects.sql     # procedures, triggers, views, events, functions
 │   ├── 04_security.sql    # accounts, grants, encryption
 │   ├── 05_perf_seed.sql   # about 700,000 inventory rows, for measuring only
-│   ├── 05_perf.sql        # before/after measurements (to be added)
+│   ├── 05_perf.sql        # before/after measurements
 │   ├── 06_tests_part2.sql # procedure, trigger and view tests
-│   └── 06_tests_schema.sql # constraint and foreign key tests
+│   ├── 06_tests_schema.sql # constraint and foreign key tests
+│   ├── 06_tests_security.sh # grants, roles, encryption and injection tests
+│   └── 07_demo_injection.sql # unsafe and safe query side by side
 ├── web/                   # Node.js + Express: API, event worker, tests (UI in views/, public/)
 ├── docker/                # Debezium connector, Kafka topics
 ├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
