@@ -6,7 +6,7 @@ The API is ready: [`web/README.md`](../web/README.md) lists every endpoint. The 
 ## Start
 
 ```bash
-git fetch && git switch tueanh/erd-backend-core
+git switch main && git pull
 docker compose up -d --build --wait      # everything, on http://localhost:3000
 ```
 
