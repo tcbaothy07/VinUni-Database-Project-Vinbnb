@@ -1215,6 +1215,11 @@ BEGIN
       SET MESSAGE_TEXT = 'INVALID_DATES: check_out must be strictly after check_in.';
   END IF;
 
+  IF p_check_in < CURDATE() THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INVALID_DATES: check_in cannot be in the past.';
+  END IF;
+
   SET v_nights = DATEDIFF(p_check_out, p_check_in);
   SET v_guests = COALESCE(NULLIF(p_guests, 0), 1);
   SET v_limit  = IF(p_limit  IS NULL OR p_limit  <= 0, 20, LEAST(p_limit, 100));
@@ -1549,6 +1554,10 @@ BEGIN
       SET MESSAGE_TEXT = 'UNAUTHORIZED: Host can only delete room types in their own properties.';
   END IF;
 
+  -- The audit trigger reads this. Without it the log would name whoever used
+  -- this pooled connection before.
+  SET @current_user_id = p_host_id;
+
   DELETE FROM room_types WHERE id = p_room_type_id;
 END$$
 
@@ -1726,6 +1735,12 @@ BEGIN
   END IF;
 
   IF p_attach = 1 THEN
+    -- INSERT IGNORE skips a repeated link, but would also hide an unknown amenity
+    IF NOT EXISTS (SELECT 1 FROM amenities WHERE id = p_amenity_id) THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'AMENITY_NOT_FOUND: Amenity does not exist.';
+    END IF;
+
     INSERT IGNORE INTO property_amenities (property_id, amenity_id)
     VALUES (p_property_id, p_amenity_id);
   ELSE
