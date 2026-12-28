@@ -8,7 +8,7 @@ The central design requirement is preventing double booking when many guests com
 
 ## Actors and functional requirements
 
-The system distinguishes four roles across the web application and the database layer:
+The system distinguishes three application roles (Guest, Admin, Host) and two database-only roles (Staff, Analyst):
 
 - **Guest** (web portal and API): registers, logs in, searches available rooms, creates 15-minute holds, submits simulated payments, cancels bookings before check-in, and reviews completed stays.
 - **Admin** (web portal and API): manages properties, rooms, nightly prices, shared amenities, user roles, and account statuses; views audit logs and system-wide analytical reports.
@@ -24,7 +24,7 @@ The system distinguishes four roles across the web application and the database 
 | FR4 | Booking and payment | Search by city, dates, and guest count; hold a room for 15 minutes; confirm via simulated payment; expire unpaid holds automatically; prevent duplicate bookings on retried requests; forbid cancellation on or after check-in day. | `bookings`, `booking_nights`, `room_availability`, `payments` |
 | FR5 | Reviews | Allow a guest to submit at most one 1--5 star review for their own `COMPLETED` stay. | `reviews` |
 | FR6 | Reporting | Daily, monthly, and annual revenue, occupancy rate, average daily rate (ADR), cancellation rate, and top-performing properties. | `daily_property_stats`, 7 reporting views |
-| FR7 | Audit trail | Log inserts, updates, and deletes on bookings, payments, room-type prices, and user accounts with actor, timestamp, and before/after JSON snapshots. | `audit_logs` |
+| FR7 | Audit trail | Log inserts, updates, and deletes on bookings and payments, and updates and deletes on room types and user accounts, with actor, timestamp, and before/after JSON snapshots. | `audit_logs` |
 | FR8 | Event pipeline | Record booking and payment events in a transactional outbox, stream via Debezium to Kafka, and deduplicate on the consumer side. | `outbox_events`, `consumer_inbox` |
 
 ## Non-functional requirements
@@ -32,7 +32,7 @@ The system distinguishes four roles across the web application and the database 
 - **Consistency (NFR1).** Under 50 concurrent requests for the last room on overlapping dates, exactly one succeeds and 49 fail cleanly with `ROOM_UNAVAILABLE`, with zero deadlocks.
 - **Security (NFR2).** Separate least-privilege MySQL accounts enforce table and column restrictions; passwords use bcrypt, phone numbers use AES-256-CBC with a random IV, and all queries are parameterized (Section 6).
 - **Performance (NFR3).** Key search, booking, and reporting queries are evaluated with `EXPLAIN ANALYZE` on a ~700,000-row inventory dataset before and after index and view tuning.
-- **Integrity (NFR4).** Every primary key, foreign key, unique key, CHECK constraint, and trigger is verified by an automated negative test that expects rejection.
+- **Integrity (NFR4).** Every CHECK constraint, the business unique keys, and representative foreign keys are verified by automated negative tests that expect rejection; the booking-status and review triggers are tested in `06_tests_part2.sql`.
 - **Reproducibility (NFR5).** A fresh clone boots cleanly with Docker Compose and numbered SQL scripts (`01_schema.sql` through `04_security.sql`).
 - **Usability (NFR6).** Guest booking and Admin management flows operate end to end in a web browser, with host ownership enforced at the API and database layers.
 - **Event reliability (NFR7).** Rolled-back transactions emit no events, and replayed Kafka messages are skipped via `consumer_inbox`.
@@ -44,7 +44,7 @@ Beyond structural keys, Vinbnb enforces five core operational invariants: (1) a 
 The design also rests on the following operating assumptions and known limits:
 
 - **Time zone and currency.** The MySQL server runs in one fixed time zone (`UTC+07:00`). All `DATETIME` values use server time, and all monetary amounts are stored in Vietnamese Dong (VND) without a currency column.
-- **Single room per booking.** Each booking reserves one physical room of the requested `room_type_id`. Multi-room stays are created as separate bookings.
+- **Single room per booking.** Each booking reserves one physical room of the requested `room_type_id`. Multi-room stays are created as separate bookings. The current procedure assigns the same room to every night, but the schema stores the room per night, so a later room change during a stay needs no schema change.
 - **Simulated payments.** No external payment gateway is integrated; `sp_confirm_payment` validates that the paid amount equals `bookings.total_amount` and records a simulated transaction reference.
 - **City search.** `sp_search_available_stays` matches city names with `LIKE '%...%'`, which cannot use the `city` suffix of `idx_properties_status_city`; Activity 4 measures this impact at scale.
 - **CDC transport.** Four of the five MySQL accounts require TLS (`REQUIRE SSL`), while `vinbnb_cdc` omits it because the development Debezium connector does not configure `database.ssl.mode`.
@@ -130,9 +130,9 @@ Following standard normal form definitions [1] (1NF: atomic values and no repeat
 
 ## Normal form proof for all tables
 
-Table 4 lists the non-trivial functional dependencies for all 15 relations ("other columns" refers to every remaining column of that table).
+Table 4 lists the non-trivial functional dependencies for all 15 relations ("other" refers to every remaining column of that table). Apart from the generated column `bookings.night_count`, all 14 base tables are in 3NF. The summary table `daily_property_stats` is not, because it stores a calculated rate on purpose.
 
-{{table:Functional dependencies and 3NF verification for all 15 tables.}}
+{{table:Functional dependencies and normal form of all 15 tables.}}
 | Table | Non-trivial functional dependencies | 3NF justification |
 |---|---|---|
 | `users` | `id` → other; `email` → other | Every determinant is a candidate key. |
@@ -143,30 +143,32 @@ Table 4 lists the non-trivial functional dependencies for all 15 relations ("oth
 | `rooms` | `id` → other; `(property_id, room_number)` → other; `room_type_id` → `property_id` | In 3NF, not BCNF (see note below). |
 | `room_availability` | `(room_id, stay_date)` → `price, status, booking_id, updated_at` | Full dependency on primary key; see Table 5 for `status`. |
 | `bookings` | `id` → other; `booking_code` → other; `(user_id, idempotency_key)` → other (when non-NULL); `(check_in, check_out)` → `night_count` | 3NF for all stored facts; `night_count` is a generated column. |
-| `booking_nights` | `(booking_id, stay_date)` → `room_id, price` | Full dependency on primary key. |
+| `booking_nights` | `(booking_id, stay_date)` → `room_id, price` | Full dependency on primary key (see note on `booking_nights` below). |
 | `payments` | `id` → other; `transaction_ref` → other (when non-NULL) | Every determinant is a candidate key; see Table 5 for `amount`. |
 | `reviews` | `id` → other; `booking_id` → other | Every determinant is a candidate key. |
-| `daily_property_stats` | `(property_id, stat_date)` → all measures | Full dependency on primary key (derived summary table). |
+| `daily_property_stats` | `(property_id, stat_date)` → all measures; `(nights_sold, total_rooms)` → `occupancy_rate` | In 2NF, not 3NF: a derived summary table, denormalized on purpose (Table 5). |
 | `audit_logs` | `id` → other | Candidate key is `id`; `changed_at` is added to the PK only because MySQL requires the partition key there. |
 | `outbox_events` | `event_id` → other; `(aggregate_type, aggregate_id, aggregate_version)` → other | Every determinant is a candidate key. |
 | `consumer_inbox` | `(consumer_name, event_id)` → `processed_at` | Full dependency on primary key. |
 
 **Note on `rooms` (3NF vs. BCNF).** In `rooms`, `room_type_id` → `property_id` has a non-superkey left-hand side, so the table is in 3NF (since `property_id` is part of the candidate key `(property_id, room_number)`) but not BCNF. We keep `property_id` intentionally so `uq_rooms_property_number` can enforce unique room numbers per property in MySQL, while the composite foreign key `(room_type_id, property_id)` → `room_types(id, property_id)` makes inconsistency between the two columns impossible.
 
+**Note on `booking_nights` (2NF).** `booking_id` → `room_id` is not a dependency of the model: the schema allows a different room on each night of a booking. `sp_create_booking` currently assigns one room for the whole stay, but this is a choice of the procedure, not a rule of the data. `room_id` therefore depends on the full key `(booking_id, stay_date)`, and there is no partial dependency.
+
 ## Controlled redundancy
 
-Seven columns or tables store derived or duplicated values for performance, historical immutability, or query simplicity. Each is guarded by a database mechanism so it cannot drift (Table 5).
+Seven columns or tables store derived or duplicated values for performance, historical immutability, or query simplicity. Each has a guard that keeps it consistent (Table 5).
 
 {{table:Controlled redundancy kept on purpose.}}
 | Redundant data | Reason kept | Consistency guard |
 |---|---|---|
 | `bookings.night_count` | Used in lists and procedures | MySQL `STORED GENERATED` column from `DATEDIFF(check_out, check_in)` |
 | `bookings.total_amount` | Agreed booking total checked during payment | Computed once in the same transaction as `booking_nights` |
-| `booking_nights.price` | Historical price must not change when future rates change | Immutable after insert |
+| `booking_nights.price` | Historical price must not change when future rates change | No procedure updates it, and `vinbnb_app` has no `UPDATE` privilege on the table |
 | `payments.amount` | Records the exact amount charged in that payment attempt | `sp_confirm_payment` requires equality with `bookings.total_amount` |
 | `room_availability.status` | Search, covering index, and row locking need status inline | `chk_room_avail_booking_status` and single-transaction updates |
 | `bookings.room_type_id` | Records the category requested and paid for by the guest | `sp_create_booking` assigns only rooms matching that type |
-| `daily_property_stats` | Dashboards read compact daily totals instead of full joins | Recomputed nightly by `ev_refresh_daily_stats` |
+| `daily_property_stats` | Dashboards read compact daily totals instead of full joins | Recomputed nightly by `ev_refresh_daily_stats`, so it can be up to one day behind |
 
 # Physical Design, Concurrency, and Indexing
 
@@ -286,7 +288,7 @@ Beyond primary keys and single-column unique keys, 21 secondary and composite in
 | `outbox_events` | `idx_outbox_created_at` | `created_at` | Inspect or purge old outbox rows |
 | `consumer_inbox` | `idx_consumer_inbox_processed` | `processed_at` | Purge old processed-event IDs |
 
-**Partitioning.** Only `audit_logs` is partitioned, using `RANGE COLUMNS (changed_at)` into 19 partitions: one per month from `p2026_01` through `p2027_06` plus `p_future` (`MAXVALUE`) [5]. Audit logs grow continuously, are queried by time window, and can be archived cheaply with `DROP PARTITION`. Neither `bookings` nor `room_availability` is partitioned because InnoDB forbids foreign keys on partitioned tables. An earlier expression-based formula (`YEAR(changed_at) * 100 + MONTH(changed_at)`) scanned all 19 partitions for a one-month filter; switching to `RANGE COLUMNS (changed_at)` prunes the same query to 1 of 19 partitions (`p2026_12`).
+**Partitioning.** Only `audit_logs` is partitioned, using `RANGE COLUMNS (changed_at)` into 19 partitions: one per month from `p2026_01` through `p2027_06` plus `p_future` (`MAXVALUE`) [5]. Audit logs grow continuously, are queried by time window, and can be archived cheaply with `DROP PARTITION`. After June 2027 new rows go to `p_future`; an administrator adds further months with `REORGANIZE PARTITION`. Neither `bookings` nor `room_availability` is partitioned because InnoDB forbids foreign keys on partitioned tables. An earlier expression-based formula (`YEAR(changed_at) * 100 + MONTH(changed_at)`) scanned all 19 partitions for a one-month filter; switching to `RANGE COLUMNS (changed_at)` prunes the same query to 1 of 19 partitions (`p2026_12`).
 
 **Views.** Ten views in `sql/03_objects.sql` support the web UI and analytics dashboards (Table 9; full SQL definitions in Appendix C). `v_booking_detail` was rewritten from pre-grouped full-table subqueries to correlated indexed lookups per returned booking so single-booking and per-guest queries avoid scanning all `booking_nights` and `payments`.
 
@@ -324,7 +326,7 @@ All procedures and views run under `SQL SECURITY DEFINER`, so `vinbnb_app` and `
 ## Data protection, audit trail, and injection defense
 
 - **Passwords and phone numbers.** `sp_register_user` forces every self-registration to `role = 'GUEST'` and accepts only 60-character bcrypt hashes computed by Node.js. `sp_get_login_user` returns one active account by exact email so `vinbnb_app` cannot dump all hashes. Phone numbers are encrypted in `sp_set_user_phone` with AES-256-CBC [6] using a fresh 16-byte `RANDOM_BYTES(16)` IV stored ahead of the ciphertext (`VARBINARY(255)`), with the 32-byte key supplied from the application environment and never stored in MySQL. `sp_get_user_phone` decrypts a number only for the account owner or an active `ADMIN`.
-- **Audit trail.** Procedures set the session variable `@current_user_id` before modifying protected rows. Triggers on `bookings`, `payments`, `room_types`, and `users` write `INSERT`, `UPDATE`, and `DELETE` events with `old_data` and `new_data` JSON payloads to `audit_logs`; password hashes and encrypted phones are never written to `audit_logs`. `sp_admin_update_user` also prevents admins from demoting or blocking themselves.
+- **Audit trail.** Procedures set the session variable `@current_user_id` before modifying protected rows. Triggers write `INSERT`, `UPDATE`, and `DELETE` events on `bookings` and `payments`, and `UPDATE` and `DELETE` events on `room_types` and `users`, with `old_data` and `new_data` JSON payloads to `audit_logs`; password hashes and encrypted phones are never written to `audit_logs`. `sp_admin_update_user` also prevents admins from demoting or blocking themselves.
 - **SQL injection defense.** All backend queries and procedure calls use prepared statements with bound parameters rather than string concatenation; `sql/07_demo_injection.sql` demonstrates how crafted inputs fail harmlessly.
 
 # Changes Since the Proposal and Sample Data
@@ -365,10 +367,12 @@ All four members contribute to the final report, presentation slides, and live d
 
 ## Project schedule
 
-Table 12 tracks Activities 1 through 5 against the updated course deadlines: the Design Document is due at **23:59 on Monday, December 28, 2026**; Final Submission & Presentation Slides are due at **23:59 on Friday, January 1, 2027**; and Final Presentation & Q&A are scheduled across two sessions on **Monday, January 4 and Friday, January 8, 2027** (group presentation order to be announced).
+Figure 3 shows the timeline and deliverables of Activities 1 through 5, and Table 12 tracks their status against the updated course deadlines: the Design Document is due at **23:59 on Monday, December 28, 2026**; Final Submission & Presentation Slides are due at **23:59 on Friday, January 1, 2027**; and Final Presentation & Q&A are scheduled across two sessions on **Monday, January 4 and Friday, January 8, 2027** (group presentation order to be announced).
+
+{{tikz:gantt|Gantt chart of Activities 1 to 5 with deliverables, responsible members, and course deadlines.}}
 
 {{table:Project schedule for Activities 1 to 5 (updated course deadlines).}}
-| Activity | Target deadline | Status on Dec 25, 2026 | Remaining work |
+| Activity | Target deadline | Status on Dec 28, 2026 | Remaining work |
 |---|---|---|---|
 | 1. Conceptual & logical design (ERD, DDL, task division) | Mon, Dec 28, 2026 (23:59) | Complete | Final review and Canvas submission of this document |
 | 2. Physical implementation | Tue, Dec 29, 2026 | SQL schema, seed, objects, security, Node.js API, Redis, and Debezium/Kafka complete | Finalize remaining Admin and Guest frontend views |
@@ -403,7 +407,7 @@ All SQL scripts and automated suites were executed against a clean MySQL server 
 
 # Appendix A. Detailed Entity-Relationship Diagrams {.appendix}
 
-Figures 3 to 6 show every attribute and foreign key of all 15 tables, generated directly from the live database schema (`docs/erd/schema.json`). Dashed pills denote tables whose attributes appear in another figure. A question mark (`?`) marks a nullable column, and `ENUM` value lists are omitted for clarity (see Appendix B for exact definitions).
+Figures 4 to 7 show every attribute and foreign key of all 15 tables, generated directly from the live database schema (`docs/erd/schema.json`). Dashed pills denote tables whose attributes appear in another figure. A question mark (`?`) marks a nullable column, and `ENUM` value lists are omitted for clarity (see Appendix B for exact definitions).
 
 {{tikz:schema-catalog|Catalog domain: `properties`, `amenities`, `property_amenities`, `room_types`, and `rooms`. The composite foreign key `(room_type_id, property_id)` guarantees every room matches a type from its own property.}}
 

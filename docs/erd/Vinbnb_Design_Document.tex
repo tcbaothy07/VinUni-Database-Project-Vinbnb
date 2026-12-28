@@ -153,7 +153,7 @@
 {\normalsize\bfseries\color{covernavy} Nguyen Xuan Tung, Nguyen Thi Ha Lan\par}
 
 \vfill
-{\normalsize\bfseries\color{covernavy} Hanoi, December 26, 2026\par}
+{\normalsize\bfseries\color{covernavy} Hanoi, December 28, 2026\par}
 \vspace*{4mm}
 \end{titlepage}
 \hypersetup{pageanchor=true}
@@ -173,7 +173,7 @@ The central design requirement is preventing double booking when many guests com
 
 \subsection{Actors and functional requirements}
 
-The system distinguishes four roles across the web application and the database layer:
+The system distinguishes three application roles (Guest, Admin, Host) and two database-only roles (Staff, Analyst):
 
 \begin{itemize}
   \item \textbf{Guest} (web portal and API): registers, logs in, searches available rooms, creates 15-minute holds, submits simulated payments, cancels bookings before check-in, and reviews completed stays.
@@ -205,7 +205,7 @@ FR3 & Inventory and pricing & Pre-generate 365 days of nightly availability per 
 FR4 & Booking and payment & Search by city, dates, and guest count; hold a room for 15 minutes; confirm via simulated payment; expire unpaid holds automatically; prevent duplicate bookings on retried requests; forbid cancellation on or after check-in day. & \code{bookings}, \code{booking\_\allowbreak{}nights}, \code{room\_\allowbreak{}availability}, \code{payments} \\
 FR5 & Reviews & Allow a guest to submit at most one 1--5 star review for their own \code{COMPLETED} stay. & \code{reviews} \\
 FR6 & Reporting & Daily, monthly, and annual revenue, occupancy rate, average daily rate (ADR), cancellation rate, and top-performing properties. & \code{daily\_\allowbreak{}property\_\allowbreak{}stats}, 7 reporting views \\
-FR7 & Audit trail & Log inserts, updates, and deletes on bookings, payments, room-type prices, and user accounts with actor, timestamp, and before/after JSON snapshots. & \code{audit\_\allowbreak{}logs} \\
+FR7 & Audit trail & Log inserts, updates, and deletes on bookings and payments, and updates and deletes on room types and user accounts, with actor, timestamp, and before/after JSON snapshots. & \code{audit\_\allowbreak{}logs} \\
 FR8 & Event pipeline & Record booking and payment events in a transactional outbox, stream via Debezium to Kafka, and deduplicate on the consumer side. & \code{outbox\_\allowbreak{}events}, \code{consumer\_\allowbreak{}inbox} \\
 \end{xltabular}
 \endgroup
@@ -216,7 +216,7 @@ FR8 & Event pipeline & Record booking and payment events in a transactional outb
   \item \textbf{Consistency (NFR1).} Under 50 concurrent requests for the last room on overlapping dates, exactly one succeeds and 49 fail cleanly with \code{ROOM\_\allowbreak{}UNAVAILABLE}, with zero deadlocks.
   \item \textbf{Security (NFR2).} Separate least-privilege MySQL accounts enforce table and column restrictions; passwords use bcrypt, phone numbers use AES-256-CBC with a random IV, and all queries are parameterized (Section 6).
   \item \textbf{Performance (NFR3).} Key search, booking, and reporting queries are evaluated with \code{EXPLAIN ANALYZE} on a \textasciitilde{}700,000-row inventory dataset before and after index and view tuning.
-  \item \textbf{Integrity (NFR4).} Every primary key, foreign key, unique key, CHECK constraint, and trigger is verified by an automated negative test that expects rejection.
+  \item \textbf{Integrity (NFR4).} Every CHECK constraint, the business unique keys, and representative foreign keys are verified by automated negative tests that expect rejection; the booking-status and review triggers are tested in \code{06\_\allowbreak{}tests\_\allowbreak{}part2.\allowbreak{}sql}.
   \item \textbf{Reproducibility (NFR5).} A fresh clone boots cleanly with Docker Compose and numbered SQL scripts (\code{01\_\allowbreak{}schema.\allowbreak{}sql} through \code{04\_\allowbreak{}security.\allowbreak{}sql}).
   \item \textbf{Usability (NFR6).} Guest booking and Admin management flows operate end to end in a web browser, with host ownership enforced at the API and database layers.
   \item \textbf{Event reliability (NFR7).} Rolled-back transactions emit no events, and replayed Kafka messages are skipped via \code{consumer\_\allowbreak{}inbox}.
@@ -230,7 +230,7 @@ The design also rests on the following operating assumptions and known limits:
 
 \begin{itemize}
   \item \textbf{Time zone and currency.} The MySQL server runs in one fixed time zone (\code{UTC+07:00}). All \code{DATETIME} values use server time, and all monetary amounts are stored in Vietnamese Dong (VND) without a currency column.
-  \item \textbf{Single room per booking.} Each booking reserves one physical room of the requested \code{room\_\allowbreak{}type\_\allowbreak{}id}. Multi-room stays are created as separate bookings.
+  \item \textbf{Single room per booking.} Each booking reserves one physical room of the requested \code{room\_\allowbreak{}type\_\allowbreak{}id}. Multi-room stays are created as separate bookings. The current procedure assigns the same room to every night, but the schema stores the room per night, so a later room change during a stay needs no schema change.
   \item \textbf{Simulated payments.} No external payment gateway is integrated; \code{sp\_\allowbreak{}confirm\_\allowbreak{}payment} validates that the paid amount equals \code{bookings.\allowbreak{}total\_\allowbreak{}amount} and records a simulated transaction reference.
   \item \textbf{City search.} \code{sp\_\allowbreak{}search\_\allowbreak{}available\_\allowbreak{}stays} matches city names with \code{LIKE '\%...\%'}, which cannot use the \code{city} suffix of \code{idx\_\allowbreak{}properties\_\allowbreak{}status\_\allowbreak{}city}; Activity 4 measures this impact at scale.
   \item \textbf{CDC transport.} Four of the five MySQL accounts require TLS (\code{REQUIRE SSL}), while \code{vinbnb\_\allowbreak{}cdc} omits it because the development Debezium connector does not configure \code{database.\allowbreak{}ssl.\allowbreak{}mode}.
@@ -473,12 +473,12 @@ BOOKING\_\allowbreak{}SHEET (booking\_\allowbreak{}code, guest\_\allowbreak{}ema
 
 \subsection{Normal form proof for all tables}
 
-Table 4 lists the non-trivial functional dependencies for all 15 relations (``other columns'' refers to every remaining column of that table).
+Table 4 lists the non-trivial functional dependencies for all 15 relations (``other'' refers to every remaining column of that table). Apart from the generated column \code{bookings.\allowbreak{}night\_\allowbreak{}count}, all 14 base tables are in 3NF. The summary table \code{daily\_\allowbreak{}property\_\allowbreak{}stats} is not, because it stores a calculated rate on purpose.
 
 \begingroup
 \small
 \begin{xltabular}{\linewidth}{@{}>{\hsize=0.487\hsize\raggedright\arraybackslash}X>{\hsize=1.312\hsize\raggedright\arraybackslash}X>{\hsize=1.201\hsize\raggedright\arraybackslash}X@{}}
-\caption{Functional dependencies and 3NF verification for all 15 tables.}\\
+\caption{Functional dependencies and normal form of all 15 tables.}\\
 \toprule
 \textbf{Table} & \textbf{Non-trivial functional dependencies} & \textbf{3NF justification} \\
 \midrule
@@ -500,10 +500,10 @@ Table 4 lists the non-trivial functional dependencies for all 15 relations (``ot
 \code{rooms} & \code{id} $\rightarrow$ other; \code{(property\_\allowbreak{}id, room\_\allowbreak{}number)} $\rightarrow$ other; \code{room\_\allowbreak{}type\_\allowbreak{}id} $\rightarrow$ \code{property\_\allowbreak{}id} & In 3NF, not BCNF (see note below). \\
 \code{room\_\allowbreak{}availability} & \code{(room\_\allowbreak{}id, stay\_\allowbreak{}date)} $\rightarrow$ \code{price, status, booking\_\allowbreak{}id, updated\_\allowbreak{}at} & Full dependency on primary key; see Table 5 for \code{status}. \\
 \code{bookings} & \code{id} $\rightarrow$ other; \code{booking\_\allowbreak{}code} $\rightarrow$ other; \code{(user\_\allowbreak{}id, idempotency\_\allowbreak{}key)} $\rightarrow$ other (when non-NULL); \code{(check\_\allowbreak{}in, check\_\allowbreak{}out)} $\rightarrow$ \code{night\_\allowbreak{}count} & 3NF for all stored facts; \code{night\_\allowbreak{}count} is a generated column. \\
-\code{booking\_\allowbreak{}nights} & \code{(booking\_\allowbreak{}id, stay\_\allowbreak{}date)} $\rightarrow$ \code{room\_\allowbreak{}id, price} & Full dependency on primary key. \\
+\code{booking\_\allowbreak{}nights} & \code{(booking\_\allowbreak{}id, stay\_\allowbreak{}date)} $\rightarrow$ \code{room\_\allowbreak{}id, price} & Full dependency on primary key (see note on \code{booking\_\allowbreak{}nights} below). \\
 \code{payments} & \code{id} $\rightarrow$ other; \code{transaction\_\allowbreak{}ref} $\rightarrow$ other (when non-NULL) & Every determinant is a candidate key; see Table 5 for \code{amount}. \\
 \code{reviews} & \code{id} $\rightarrow$ other; \code{booking\_\allowbreak{}id} $\rightarrow$ other & Every determinant is a candidate key. \\
-\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & \code{(property\_\allowbreak{}id, stat\_\allowbreak{}date)} $\rightarrow$ all measures & Full dependency on primary key (derived summary table). \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & \code{(property\_\allowbreak{}id, stat\_\allowbreak{}date)} $\rightarrow$ all measures; \code{(nights\_\allowbreak{}sold, total\_\allowbreak{}rooms)} $\rightarrow$ \code{occupancy\_\allowbreak{}rate} & In 2NF, not 3NF: a derived summary table, denormalized on purpose (Table 5). \\
 \code{audit\_\allowbreak{}logs} & \code{id} $\rightarrow$ other & Candidate key is \code{id}; \code{changed\_\allowbreak{}at} is added to the PK only because MySQL requires the partition key there. \\
 \code{outbox\_\allowbreak{}events} & \code{event\_\allowbreak{}id} $\rightarrow$ other; \code{(aggregate\_\allowbreak{}type, aggregate\_\allowbreak{}id, aggregate\_\allowbreak{}version)} $\rightarrow$ other & Every determinant is a candidate key. \\
 \code{consumer\_\allowbreak{}inbox} & \code{(consumer\_\allowbreak{}name, event\_\allowbreak{}id)} $\rightarrow$ \code{processed\_\allowbreak{}at} & Full dependency on primary key. \\
@@ -512,13 +512,15 @@ Table 4 lists the non-trivial functional dependencies for all 15 relations (``ot
 
 \textbf{Note on \code{rooms} (3NF vs. BCNF).} In \code{rooms}, \code{room\_\allowbreak{}type\_\allowbreak{}id} $\rightarrow$ \code{property\_\allowbreak{}id} has a non-superkey left-hand side, so the table is in 3NF (since \code{property\_\allowbreak{}id} is part of the candidate key \code{(property\_\allowbreak{}id, room\_\allowbreak{}number)}) but not BCNF. We keep \code{property\_\allowbreak{}id} intentionally so \code{uq\_\allowbreak{}rooms\_\allowbreak{}property\_\allowbreak{}number} can enforce unique room numbers per property in MySQL, while the composite foreign key \code{(room\_\allowbreak{}type\_\allowbreak{}id, property\_\allowbreak{}id)} $\rightarrow$ \code{room\_\allowbreak{}types(id, property\_\allowbreak{}id)} makes inconsistency between the two columns impossible.
 
+\textbf{Note on \code{booking\_\allowbreak{}nights} (2NF).} \code{booking\_\allowbreak{}id} $\rightarrow$ \code{room\_\allowbreak{}id} is not a dependency of the model: the schema allows a different room on each night of a booking. \code{sp\_\allowbreak{}create\_\allowbreak{}booking} currently assigns one room for the whole stay, but this is a choice of the procedure, not a rule of the data. \code{room\_\allowbreak{}id} therefore depends on the full key \code{(booking\_\allowbreak{}id, stay\_\allowbreak{}date)}, and there is no partial dependency.
+
 \subsection{Controlled redundancy}
 
-Seven columns or tables store derived or duplicated values for performance, historical immutability, or query simplicity. Each is guarded by a database mechanism so it cannot drift (Table 5).
+Seven columns or tables store derived or duplicated values for performance, historical immutability, or query simplicity. Each has a guard that keeps it consistent (Table 5).
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.691\hsize\raggedright\arraybackslash}X>{\hsize=1.123\hsize\raggedright\arraybackslash}X>{\hsize=1.186\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.659\hsize\raggedright\arraybackslash}X>{\hsize=1.071\hsize\raggedright\arraybackslash}X>{\hsize=1.270\hsize\raggedright\arraybackslash}X@{}}
 \caption{Controlled redundancy kept on purpose.}\\
 \toprule
 \textbf{Redundant data} & \textbf{Reason kept} & \textbf{Consistency guard} \\
@@ -535,11 +537,11 @@ Seven columns or tables store derived or duplicated values for performance, hist
 \endlastfoot
 \code{bookings.\allowbreak{}night\_\allowbreak{}count} & Used in lists and procedures & MySQL \code{STORED GENERATED} column from \code{DATEDIFF(check\_\allowbreak{}out, check\_\allowbreak{}in)} \\
 \code{bookings.\allowbreak{}total\_\allowbreak{}amount} & Agreed booking total checked during payment & Computed once in the same transaction as \code{booking\_\allowbreak{}nights} \\
-\code{booking\_\allowbreak{}nights.\allowbreak{}price} & Historical price must not change when future rates change & Immutable after insert \\
+\code{booking\_\allowbreak{}nights.\allowbreak{}price} & Historical price must not change when future rates change & No procedure updates it, and \code{vinbnb\_\allowbreak{}app} has no \code{UPDATE} privilege on the table \\
 \code{payments.\allowbreak{}amount} & Records the exact amount charged in that payment attempt & \code{sp\_\allowbreak{}confirm\_\allowbreak{}payment} requires equality with \code{bookings.\allowbreak{}total\_\allowbreak{}amount} \\
 \code{room\_\allowbreak{}availability.\allowbreak{}status} & Search, covering index, and row locking need status inline & \code{chk\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking\_\allowbreak{}status} and single-transaction updates \\
 \code{bookings.\allowbreak{}room\_\allowbreak{}type\_\allowbreak{}id} & Records the category requested and paid for by the guest & \code{sp\_\allowbreak{}create\_\allowbreak{}booking} assigns only rooms matching that type \\
-\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Dashboards read compact daily totals instead of full joins & Recomputed nightly by \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Dashboards read compact daily totals instead of full joins & Recomputed nightly by \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats}, so it can be up to one day behind \\
 \end{xltabular}
 \endgroup
 
@@ -732,7 +734,7 @@ Beyond primary keys and single-column unique keys, 21 secondary and composite in
 \end{xltabular}
 \endgroup
 
-\textbf{Partitioning.} Only \code{audit\_\allowbreak{}logs} is partitioned, using \code{RANGE COLUMNS (changed\_\allowbreak{}at)} into 19 partitions: one per month from \code{p2026\_\allowbreak{}01} through \code{p2027\_\allowbreak{}06} plus \code{p\_\allowbreak{}future} (\code{MAXVALUE}) [5]. Audit logs grow continuously, are queried by time window, and can be archived cheaply with \code{DROP PARTITION}. Neither \code{bookings} nor \code{room\_\allowbreak{}availability} is partitioned because InnoDB forbids foreign keys on partitioned tables. An earlier expression-based formula (\code{YEAR(changed\_\allowbreak{}at) * 100 + MONTH(changed\_\allowbreak{}at)}) scanned all 19 partitions for a one-month filter; switching to \code{RANGE COLUMNS (changed\_\allowbreak{}at)} prunes the same query to 1 of 19 partitions (\code{p2026\_\allowbreak{}12}).
+\textbf{Partitioning.} Only \code{audit\_\allowbreak{}logs} is partitioned, using \code{RANGE COLUMNS (changed\_\allowbreak{}at)} into 19 partitions: one per month from \code{p2026\_\allowbreak{}01} through \code{p2027\_\allowbreak{}06} plus \code{p\_\allowbreak{}future} (\code{MAXVALUE}) [5]. Audit logs grow continuously, are queried by time window, and can be archived cheaply with \code{DROP PARTITION}. After June 2027 new rows go to \code{p\_\allowbreak{}future}; an administrator adds further months with \code{REORGANIZE PARTITION}. Neither \code{bookings} nor \code{room\_\allowbreak{}availability} is partitioned because InnoDB forbids foreign keys on partitioned tables. An earlier expression-based formula (\code{YEAR(changed\_\allowbreak{}at) * 100 + MONTH(changed\_\allowbreak{}at)}) scanned all 19 partitions for a one-month filter; switching to \code{RANGE COLUMNS (changed\_\allowbreak{}at)} prunes the same query to 1 of 19 partitions (\code{p2026\_\allowbreak{}12}).
 
 \textbf{Views.} Ten views in \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql} support the web UI and analytics dashboards (Table 9; full SQL definitions in Appendix C). \code{v\_\allowbreak{}booking\_\allowbreak{}detail} was rewritten from pre-grouped full-table subqueries to correlated indexed lookups per returned booking so single-booking and per-guest queries avoid scanning all \code{booking\_\allowbreak{}nights} and \code{payments}.
 
@@ -803,7 +805,7 @@ All procedures and views run under \code{SQL SECURITY DEFINER}, so \code{vinbnb\
 
 \begin{itemize}
   \item \textbf{Passwords and phone numbers.} \code{sp\_\allowbreak{}register\_\allowbreak{}user} forces every self-registration to \code{role = 'GUEST'} and accepts only 60-character bcrypt hashes computed by Node.js. \code{sp\_\allowbreak{}get\_\allowbreak{}login\_\allowbreak{}user} returns one active account by exact email so \code{vinbnb\_\allowbreak{}app} cannot dump all hashes. Phone numbers are encrypted in \code{sp\_\allowbreak{}set\_\allowbreak{}user\_\allowbreak{}phone} with AES-256-CBC [6] using a fresh 16-byte \code{RANDOM\_\allowbreak{}BYTES(16)} IV stored ahead of the ciphertext (\code{VARBINARY(255)}), with the 32-byte key supplied from the application environment and never stored in MySQL. \code{sp\_\allowbreak{}get\_\allowbreak{}user\_\allowbreak{}phone} decrypts a number only for the account owner or an active \code{ADMIN}.
-  \item \textbf{Audit trail.} Procedures set the session variable \code{@current\_\allowbreak{}user\_\allowbreak{}id} before modifying protected rows. Triggers on \code{bookings}, \code{payments}, \code{room\_\allowbreak{}types}, and \code{users} write \code{INSERT}, \code{UPDATE}, and \code{DELETE} events with \code{old\_\allowbreak{}data} and \code{new\_\allowbreak{}data} JSON payloads to \code{audit\_\allowbreak{}logs}; password hashes and encrypted phones are never written to \code{audit\_\allowbreak{}logs}. \code{sp\_\allowbreak{}admin\_\allowbreak{}update\_\allowbreak{}user} also prevents admins from demoting or blocking themselves.
+  \item \textbf{Audit trail.} Procedures set the session variable \code{@current\_\allowbreak{}user\_\allowbreak{}id} before modifying protected rows. Triggers write \code{INSERT}, \code{UPDATE}, and \code{DELETE} events on \code{bookings} and \code{payments}, and \code{UPDATE} and \code{DELETE} events on \code{room\_\allowbreak{}types} and \code{users}, with \code{old\_\allowbreak{}data} and \code{new\_\allowbreak{}data} JSON payloads to \code{audit\_\allowbreak{}logs}; password hashes and encrypted phones are never written to \code{audit\_\allowbreak{}logs}. \code{sp\_\allowbreak{}admin\_\allowbreak{}update\_\allowbreak{}user} also prevents admins from demoting or blocking themselves.
   \item \textbf{SQL injection defense.} All backend queries and procedure calls use prepared statements with bound parameters rather than string concatenation; \code{sql/\allowbreak{}07\_\allowbreak{}demo\_\allowbreak{}injection.\allowbreak{}sql} demonstrates how crafted inputs fail harmlessly.
 \end{itemize}
 
@@ -865,18 +867,70 @@ Nguyen Thi Quynh Trang & V202502665 & Web frontend (Guest and Admin portals), an
 
 \subsection{Project schedule}
 
-Table 12 tracks Activities 1 through 5 against the updated course deadlines: the Design Document is due at \textbf{23:59 on Monday, December 28, 2026}; Final Submission \& Presentation Slides are due at \textbf{23:59 on Friday, January 1, 2027}; and Final Presentation \& Q\&A are scheduled across two sessions on \textbf{Monday, January 4 and Friday, January 8, 2027} (group presentation order to be announced).
+Figure 3 shows the timeline and deliverables of Activities 1 through 5, and Table 12 tracks their status against the updated course deadlines: the Design Document is due at \textbf{23:59 on Monday, December 28, 2026}; Final Submission \& Presentation Slides are due at \textbf{23:59 on Friday, January 1, 2027}; and Final Presentation \& Q\&A are scheduled across two sessions on \textbf{Monday, January 4 and Friday, January 8, 2027} (group presentation order to be announced).
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[lab/.style={font=\sffamily\fontsize{7.4}{8.8}\selectfont, anchor=west, align=left, inner sep=0pt},
+  day/.style={font=\sffamily\fontsize{6.4}{7.4}\selectfont, inner sep=1pt}]
+  \draw[black!22, line width=0.4pt] (6.30, 0) -- (6.30, -4.90);
+  \node[day, anchor=south] at (6.50, 0.05) {Dec 14};
+  \draw[black!22, line width=0.4pt] (8.30, 0) -- (8.30, -4.90);
+  \node[day, anchor=south] at (8.50, 0.05) {Dec 19};
+  \draw[black!22, line width=0.4pt] (10.30, 0) -- (10.30, -4.90);
+  \node[day, anchor=south] at (10.50, 0.05) {Dec 24};
+  \draw[black!22, line width=0.4pt] (12.30, 0) -- (12.30, -4.90);
+  \node[day, anchor=south] at (12.50, 0.05) {Dec 29};
+  \draw[black!22, line width=0.4pt] (13.50, 0) -- (13.50, -4.90);
+  \node[day, anchor=south] at (13.70, 0.05) {Jan 1};
+  \draw[black!22, line width=0.4pt] (14.70, 0) -- (14.70, -4.90);
+  \node[day, anchor=south] at (14.90, 0.05) {Jan 4};
+  \draw[black!22, line width=0.4pt] (16.30, 0) -- (16.30, -4.90);
+  \node[day, anchor=south] at (16.50, 0.05) {Jan 8};
+  \draw[black!35, line width=0.4pt] (0, 0.00) -- (16.70, 0.00);
+  \node[lab] at (0, -0.49) {\textbf{1. Conceptual and logical design}\\Requirements, ERD, 3NF, design document\\\textit{Tue Anh, Phuc}};
+  \fill[covernavy] (6.30, -0.69) rectangle (12.30, -0.29);
+  \draw[black!35, line width=0.4pt] (0, -0.98) -- (16.70, -0.98);
+  \node[lab] at (0, -1.47) {\textbf{2. Physical implementation}\\DDL, seed, procedures, security, API, web UI\\\textit{All members}};
+  \fill[covernavy] (8.30, -1.67) rectangle (12.30, -1.27);
+  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (12.30, -1.67) rectangle (12.70, -1.27);
+  \draw[black!35, line width=0.4pt] (0, -1.96) -- (16.70, -1.96);
+  \node[lab] at (0, -2.45) {\textbf{3. Verification and validation}\\SQL, security, concurrency, API, browser tests\\\textit{All members}};
+  \fill[covernavy] (9.10, -2.65) rectangle (12.30, -2.25);
+  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (12.30, -2.65) rectangle (13.10, -2.25);
+  \draw[black!35, line width=0.4pt] (0, -2.94) -- (16.70, -2.94);
+  \node[lab] at (0, -3.43) {\textbf{4. Performance testing and tuning}\\Indexes, partitioning, before/after timings\\\textit{Bao Thy}};
+  \fill[covernavy] (10.30, -3.63) rectangle (12.30, -3.23);
+  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (12.30, -3.63) rectangle (13.50, -3.23);
+  \draw[black!35, line width=0.4pt] (0, -3.92) -- (16.70, -3.92);
+  \node[lab] at (0, -4.41) {\textbf{5. Final submission and presentation}\\Report, slide deck, live demo, Q\&A\\\textit{All members}};
+  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (12.30, -4.61) rectangle (13.90, -4.21);
+  \node[diamond, fill=coverred, inner sep=1.7pt] at (12.10, -0.49) {};
+  \node[diamond, fill=coverred, inner sep=1.7pt] at (13.70, -4.41) {};
+  \node[diamond, fill=coverred, inner sep=1.7pt] at (14.90, -4.41) {};
+  \node[diamond, fill=coverred, inner sep=1.7pt] at (16.50, -4.41) {};
+  \draw[black!35, line width=0.4pt] (0, -4.90) -- (16.70, -4.90);
+  \draw[coverred, dashed, line width=0.7pt] (12.30, 0) -- (12.30, -4.90);
+  \fill[covernavy] (0, -5.38) rectangle (0.5, -5.18); \node[lab] at (0.62, -5.28) {Until Dec 28};
+  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (3.0, -5.38) rectangle (3.5, -5.18); \node[lab] at (3.62, -5.28) {Planned};
+  \node[diamond, fill=coverred, inner sep=1.7pt] at (5.6, -5.28) {}; \node[lab] at (5.82, -5.28) {Course deadline or Q\&A session};
+  \draw[coverred, dashed, line width=0.7pt] (11.0, -5.28) -- (11.6, -5.28); \node[lab] at (11.72, -5.28) {End of Dec 28};
+\end{tikzpicture}%
+}
+\caption{Gantt chart of Activities 1 to 5 with deliverables, responsible members, and course deadlines.}
+\end{figure}
 
 \begingroup
 \small
 \begin{xltabular}{\linewidth}{@{}>{\hsize=0.914\hsize\raggedright\arraybackslash}X>{\hsize=0.849\hsize\raggedright\arraybackslash}X>{\hsize=1.229\hsize\raggedright\arraybackslash}X>{\hsize=1.008\hsize\raggedright\arraybackslash}X@{}}
 \caption{Project schedule for Activities 1 to 5 (updated course deadlines).}\\
 \toprule
-\textbf{Activity} & \textbf{Target deadline} & \textbf{Status on Dec 25, 2026} & \textbf{Remaining work} \\
+\textbf{Activity} & \textbf{Target deadline} & \textbf{Status on Dec 28, 2026} & \textbf{Remaining work} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Activity} & \textbf{Target deadline} & \textbf{Status on Dec 25, 2026} & \textbf{Remaining work} \\
+\textbf{Activity} & \textbf{Target deadline} & \textbf{Status on Dec 28, 2026} & \textbf{Remaining work} \\
 \midrule
 \endhead
 \midrule
@@ -943,7 +997,7 @@ Audit partition pruning & Single-month filter (\code{December 2026}) via \code{E
 
 \section{Detailed Entity-Relationship Diagrams}
 
-Figures 3 to 6 show every attribute and foreign key of all 15 tables, generated directly from the live database schema (\code{docs/\allowbreak{}erd/\allowbreak{}schema.\allowbreak{}json}). Dashed pills denote tables whose attributes appear in another figure. A question mark (\code{?}) marks a nullable column, and \code{ENUM} value lists are omitted for clarity (see Appendix B for exact definitions).
+Figures 4 to 7 show every attribute and foreign key of all 15 tables, generated directly from the live database schema (\code{docs/\allowbreak{}erd/\allowbreak{}schema.\allowbreak{}json}). Dashed pills denote tables whose attributes appear in another figure. A question mark (\code{?}) marks a nullable column, and \code{ENUM} value lists are omitted for clarity (see Appendix B for exact definitions).
 
 \begin{figure}[H]
 \centering

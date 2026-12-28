@@ -204,7 +204,7 @@ COVER = r"""\hypersetup{pageanchor=false}
 {\normalsize\bfseries\color{covernavy} Nguyen Xuan Tung, Nguyen Thi Ha Lan\par}
 
 \vfill
-{\normalsize\bfseries\color{covernavy} Hanoi, December 26, 2026\par}
+{\normalsize\bfseries\color{covernavy} Hanoi, December 28, 2026\par}
 \vspace*{4mm}
 \end{titlepage}
 \hypersetup{pageanchor=true}
@@ -576,6 +576,53 @@ def render_tikz_er_overview(caption: str) -> str:
     return "\n".join(lines)
 
 
+def render_tikz_gantt(caption: str) -> str:
+    """Figure 3: Gantt chart of Activities 1 to 5 (Dec 14, 2026 to Jan 8, 2027)."""
+    # (activity, deliverable, members, first day, last day); day 0 = Dec 14
+    rows = [
+        ("1. Conceptual and logical design", "Requirements, ERD, 3NF, design document", "Tue Anh, Phuc", 0, 14),
+        ("2. Physical implementation", "DDL, seed, procedures, security, API, web UI", "All members", 5, 15),
+        ("3. Verification and validation", "SQL, security, concurrency, API, browser tests", "All members", 7, 16),
+        ("4. Performance testing and tuning", "Indexes, partitioning, before/after timings", "Bao Thy", 10, 17),
+        ("5. Final submission and presentation", "Report, slide deck, live demo, Q\\&A", "All members", 15, 25),
+    ]
+    today = 15      # end of Dec 28
+    x0, step, row_h = 6.3, 0.40, 0.98
+    x = lambda day: x0 + day * step
+    bottom = -len(rows) * row_h
+    out = [
+        r"\begin{figure}[H]", r"\centering", r"\resizebox{\linewidth}{!}{%",
+        r"\begin{tikzpicture}[lab/.style={font=\sffamily\fontsize{7.4}{8.8}\selectfont, anchor=west, align=left, inner sep=0pt},",
+        r"  day/.style={font=\sffamily\fontsize{6.4}{7.4}\selectfont, inner sep=1pt}]",
+    ]
+    for day, text in ((0, "Dec 14"), (5, "Dec 19"), (10, "Dec 24"), (15, "Dec 29"), (18, "Jan 1"), (21, "Jan 4"), (25, "Jan 8")):
+        out.append(rf"  \draw[black!22, line width=0.4pt] ({x(day):.2f}, 0) -- ({x(day):.2f}, {bottom:.2f});")
+        out.append(rf"  \node[day, anchor=south] at ({x(day) + step / 2:.2f}, 0.05) {{{text}}};")
+    for i, (name, deliverable, members, first, last) in enumerate(rows):
+        top, mid = -i * row_h, -(i + 0.5) * row_h
+        out.append(rf"  \draw[black!35, line width=0.4pt] (0, {top:.2f}) -- ({x(26):.2f}, {top:.2f});")
+        out.append(rf"  \node[lab] at (0, {mid:.2f}) {{\textbf{{{name}}}\\{deliverable}\\\textit{{{members}}}}};")
+        lo, hi = mid - 0.2, mid + 0.2
+        if first < today:
+            out.append(rf"  \fill[covernavy] ({x(first):.2f}, {lo:.2f}) rectangle ({x(min(last + 1, today)):.2f}, {hi:.2f});")
+        if last + 1 > today:
+            end = 19 if last == 25 else last + 1     # submission first, then two Q&A days
+            out.append(rf"  \draw[covernavy, fill=covernavy!18, line width=0.6pt] ({x(max(first, today)):.2f}, {lo:.2f}) rectangle ({x(end):.2f}, {hi:.2f});")
+    diamond = lambda day, row: rf"  \node[diamond, fill=coverred, inner sep=1.7pt] at ({x(day) + step / 2:.2f}, {-(row + 0.5) * row_h:.2f}) {{}};"
+    out += [diamond(14, 0), diamond(18, 4), diamond(21, 4), diamond(25, 4)]
+    out.append(rf"  \draw[black!35, line width=0.4pt] (0, {bottom:.2f}) -- ({x(26):.2f}, {bottom:.2f});")
+    out.append(rf"  \draw[coverred, dashed, line width=0.7pt] ({x(today):.2f}, 0) -- ({x(today):.2f}, {bottom:.2f});")
+    ly = bottom - 0.38
+    out += [
+        rf"  \fill[covernavy] (0, {ly - 0.1:.2f}) rectangle (0.5, {ly + 0.1:.2f}); \node[lab] at (0.62, {ly:.2f}) {{Until Dec 28}};",
+        rf"  \draw[covernavy, fill=covernavy!18, line width=0.6pt] (3.0, {ly - 0.1:.2f}) rectangle (3.5, {ly + 0.1:.2f}); \node[lab] at (3.62, {ly:.2f}) {{Planned}};",
+        rf"  \node[diamond, fill=coverred, inner sep=1.7pt] at (5.6, {ly:.2f}) {{}}; \node[lab] at (5.82, {ly:.2f}) {{Course deadline or Q\&A session}};",
+        rf"  \draw[coverred, dashed, line width=0.7pt] (11.0, {ly:.2f}) -- (11.6, {ly:.2f}); \node[lab] at (11.72, {ly:.2f}) {{End of Dec 28}};",
+        r"\end{tikzpicture}%", r"}", rf"\caption{{{render_inline(caption)}}}", r"\end{figure}",
+    ]
+    return "\n".join(out)
+
+
 def render_tikz_booking_state(caption: str) -> str:
     """Figure 2: Clean monochrome booking status lifecycle and room-night effect."""
     return "\n".join([
@@ -606,7 +653,7 @@ def render_tikz_booking_state(caption: str) -> str:
 
 
 # =============================================================================
-# Detailed Schema Box Renderer (Appendix A, Figures 3-6, matching reference)
+# Detailed Schema Box Renderer (Appendix A, Figures 4-7, matching reference)
 # =============================================================================
 
 def _short_type(col: dict) -> str:
@@ -759,7 +806,7 @@ class SchemaCanvas:
 
 
 def render_tikz_schema_catalog(caption: str) -> str:
-    """Figure 3: Catalog (properties, amenities, property_amenities, room_types, rooms)."""
+    """Figure 4: Catalog (properties, amenities, property_amenities, room_types, rooms)."""
     c = SchemaCanvas()
     c.add_table("properties", 0.0, 8.6, width=4.65)
     c.add_pill("users", "users", 2.325, 9.65, w=2.0, h=0.46)
@@ -796,7 +843,7 @@ def render_tikz_schema_catalog(caption: str) -> str:
 
 
 def render_tikz_schema_booking(caption: str) -> str:
-    """Figure 4: Accounts, bookings, payments, and reviews."""
+    """Figure 5: Accounts, bookings, payments, and reviews."""
     c = SchemaCanvas()
     c.add_table("users", 0.0, 9.6, width=5.05)
     c.add_pill("room_types", "room_types", 2.525, 4.9, w=2.3, h=0.48)
@@ -825,7 +872,7 @@ def render_tikz_schema_booking(caption: str) -> str:
 
 
 def render_tikz_schema_inventory(caption: str) -> str:
-    """Figure 5: Room-night inventory (room_availability and booking_nights)."""
+    """Figure 6: Room-night inventory (room_availability and booking_nights)."""
     c = SchemaCanvas()
     c.add_table("room_availability", 0.0, 5.2, width=4.95)
     c.add_pill("rooms", "rooms", 7.15, 4.45, w=2.2, h=0.48)
@@ -849,7 +896,7 @@ def render_tikz_schema_inventory(caption: str) -> str:
 
 
 def render_tikz_schema_events(caption: str) -> str:
-    """Figure 6: Supporting tables (daily_property_stats, audit_logs, outbox_events, consumer_inbox)."""
+    """Figure 7: Supporting tables (daily_property_stats, audit_logs, outbox_events, consumer_inbox)."""
     c = SchemaCanvas()
     c.add_pill("properties", "properties", 2.45, 9.45, w=2.3, h=0.48)
     c.add_table("daily_property_stats", 0.0, 8.35, width=4.90)
@@ -873,6 +920,7 @@ def render_tikz_schema_events(caption: str) -> str:
 TIKZ_BUILDERS = {
     "er-overview": render_tikz_er_overview,
     "booking-state": render_tikz_booking_state,
+    "gantt": render_tikz_gantt,
     "schema-catalog": render_tikz_schema_catalog,
     "schema-booking": render_tikz_schema_booking,
     "schema-inventory": render_tikz_schema_inventory,
