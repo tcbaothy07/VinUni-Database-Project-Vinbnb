@@ -162,7 +162,7 @@ Seven columns or tables store derived or duplicated values for performance, hist
 {{table:Controlled redundancy kept on purpose.}}
 | Redundant data | Reason kept | Consistency guard |
 |---|---|---|
-| `bookings.night_count` | Used in lists and procedures | MySQL `STORED GENERATED` column from `DATEDIFF(check_out, check_in)` |
+| `bookings.night_count` | Used in lists and procedures | MySQL `STORED GENERATED` column [4] from `DATEDIFF(check_out, check_in)` |
 | `bookings.total_amount` | Agreed booking total checked during payment | Computed once in the same transaction as `booking_nights` |
 | `booking_nights.price` | Historical price must not change when future rates change | No procedure updates it, and `vinbnb_app` has no `UPDATE` privilege on the table |
 | `payments.amount` | Records the exact amount charged in that payment attempt | `sp_confirm_payment` requires equality with `bookings.total_amount` |
@@ -257,7 +257,7 @@ All business mutations are encapsulated in 26 stored procedures (21 in `sql/03_o
 | Account & security | 5 SPs | `sp_register_user`, `sp_get_login_user`, `sp_set_user_phone`, `sp_get_user_phone`, `sp_admin_update_user` |
 | Functions | 2 FNs | `fn_occupancy_rate`, `fn_is_stay_available` |
 | Triggers | 15 TRGs | State-machine validation on `bookings`; review eligibility on `reviews`; audit-log triggers on `bookings`, `payments`, `room_types`, `users`; outbox triggers on `bookings` and `payments` |
-| Scheduled events | 4 EVs | `ev_expire_holds` (1 min), `ev_extend_availability` (daily), `ev_complete_stays` (hourly), `ev_refresh_daily_stats` (daily) |
+| Scheduled events | 4 EVs | `ev_expire_holds` (1 min), `ev_extend_availability` (daily), `ev_complete_stays` (daily), `ev_refresh_daily_stats` (daily) |
 
 ## Indexes, partitioning, and views
 
@@ -304,7 +304,7 @@ Beyond primary keys and single-column unique keys, 21 secondary and composite in
 | `v_report_occupancy_adr` | 90-day occupancy, ADR, and RevPAR per property | Conditional aggregation |
 | `v_report_cancellation_rate` | Monthly cancellation rate by property | `GROUP BY` |
 | `v_report_top_properties` | Revenue ranking across properties | `RANK()`, `DENSE_RANK()` |
-| `v_audit_summary` | Audit log joined with actor name and email | `LEFT JOIN users` |
+| `v_audit_summary` | Audit log joined with actor name and role | `LEFT JOIN users` |
 
 # Security Design
 
@@ -421,7 +421,7 @@ Figures 4 to 7 show every attribute and foreign key of all 15 tables, generated 
 
 # Appendix B. Table Definitions {.appendix}
 
-Complete `CREATE TABLE` statements from `sql/01_schema.sql` (comments stripped for brevity). Triggers, procedures, views, events, and privileges are in `sql/03_objects.sql` and `sql/04_security.sql`.
+Complete `CREATE TABLE` statements from `sql/01_schema.sql`, without comments.
 
 {{ddl}}
 

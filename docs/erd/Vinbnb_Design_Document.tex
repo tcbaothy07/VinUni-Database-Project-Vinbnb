@@ -535,7 +535,7 @@ Seven columns or tables store derived or duplicated values for performance, hist
 \endfoot
 \bottomrule
 \endlastfoot
-\code{bookings.\allowbreak{}night\_\allowbreak{}count} & Used in lists and procedures & MySQL \code{STORED GENERATED} column from \code{DATEDIFF(check\_\allowbreak{}out, check\_\allowbreak{}in)} \\
+\code{bookings.\allowbreak{}night\_\allowbreak{}count} & Used in lists and procedures & MySQL \code{STORED GENERATED} column [4] from \code{DATEDIFF(check\_\allowbreak{}out, check\_\allowbreak{}in)} \\
 \code{bookings.\allowbreak{}total\_\allowbreak{}amount} & Agreed booking total checked during payment & Computed once in the same transaction as \code{booking\_\allowbreak{}nights} \\
 \code{booking\_\allowbreak{}nights.\allowbreak{}price} & Historical price must not change when future rates change & No procedure updates it, and \code{vinbnb\_\allowbreak{}app} has no \code{UPDATE} privilege on the table \\
 \code{payments.\allowbreak{}amount} & Records the exact amount charged in that payment attempt & \code{sp\_\allowbreak{}confirm\_\allowbreak{}payment} requires equality with \code{bookings.\allowbreak{}total\_\allowbreak{}amount} \\
@@ -685,7 +685,7 @@ Catalog management & 9 SPs & \code{sp\_\allowbreak{}upsert\_\allowbreak{}propert
 Account \& security & 5 SPs & \code{sp\_\allowbreak{}register\_\allowbreak{}user}, \code{sp\_\allowbreak{}get\_\allowbreak{}login\_\allowbreak{}user}, \code{sp\_\allowbreak{}set\_\allowbreak{}user\_\allowbreak{}phone}, \code{sp\_\allowbreak{}get\_\allowbreak{}user\_\allowbreak{}phone}, \code{sp\_\allowbreak{}admin\_\allowbreak{}update\_\allowbreak{}user} \\
 Functions & 2 FNs & \code{fn\_\allowbreak{}occupancy\_\allowbreak{}rate}, \code{fn\_\allowbreak{}is\_\allowbreak{}stay\_\allowbreak{}available} \\
 Triggers & 15 TRGs & State-machine validation on \code{bookings}; review eligibility on \code{reviews}; audit-log triggers on \code{bookings}, \code{payments}, \code{room\_\allowbreak{}types}, \code{users}; outbox triggers on \code{bookings} and \code{payments} \\
-Scheduled events & 4 EVs & \code{ev\_\allowbreak{}expire\_\allowbreak{}holds} (1 min), \code{ev\_\allowbreak{}extend\_\allowbreak{}availability} (daily), \code{ev\_\allowbreak{}complete\_\allowbreak{}stays} (hourly), \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} (daily) \\
+Scheduled events & 4 EVs & \code{ev\_\allowbreak{}expire\_\allowbreak{}holds} (1 min), \code{ev\_\allowbreak{}extend\_\allowbreak{}availability} (daily), \code{ev\_\allowbreak{}complete\_\allowbreak{}stays} (daily), \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} (daily) \\
 \end{xltabular}
 \endgroup
 
@@ -764,7 +764,7 @@ Beyond primary keys and single-column unique keys, 21 secondary and composite in
 \code{v\_\allowbreak{}report\_\allowbreak{}occupancy\_\allowbreak{}adr} & 90-day occupancy, ADR, and RevPAR per property & Conditional aggregation \\
 \code{v\_\allowbreak{}report\_\allowbreak{}cancellation\_\allowbreak{}rate} & Monthly cancellation rate by property & \code{GROUP BY} \\
 \code{v\_\allowbreak{}report\_\allowbreak{}top\_\allowbreak{}properties} & Revenue ranking across properties & \code{RANK()}, \code{DENSE\_\allowbreak{}RANK()} \\
-\code{v\_\allowbreak{}audit\_\allowbreak{}summary} & Audit log joined with actor name and email & \code{LEFT JOIN users} \\
+\code{v\_\allowbreak{}audit\_\allowbreak{}summary} & Audit log joined with actor name and role & \code{LEFT JOIN users} \\
 \end{xltabular}
 \endgroup
 
@@ -1441,7 +1441,7 @@ Figures 4 to 7 show every attribute and foreign key of all 15 tables, generated 
 
 \section{Table Definitions}
 
-Complete \code{CREATE TABLE} statements from \code{sql/\allowbreak{}01\_\allowbreak{}schema.\allowbreak{}sql} (comments stripped for brevity). Triggers, procedures, views, events, and privileges are in \code{sql/\allowbreak{}03\_\allowbreak{}objects.\allowbreak{}sql} and \code{sql/\allowbreak{}04\_\allowbreak{}security.\allowbreak{}sql}.
+Complete \code{CREATE TABLE} statements from \code{sql/\allowbreak{}01\_\allowbreak{}schema.\allowbreak{}sql}, without comments.
 
 \begin{lstlisting}[style=vinbnbsql]
 CREATE TABLE users (
