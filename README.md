@@ -120,6 +120,7 @@ for f in 06_tests_part2 06_tests_schema; do
 done
 bash sql/06_tests_security.sh
 cd web && npm install && npm test
+npm run test:race     # 50 parallel bookings, repeated requests, late payments
 ```
  
 ### Event flow

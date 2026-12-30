@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "worker": "node src/worker.js",
-    "test": "vitest run --globals --no-file-parallelism"
+    "test": "vitest run --globals --no-file-parallelism",
+    "test:race": "node tests/race.js"
   },
   "engines": {
     "node": ">=22"

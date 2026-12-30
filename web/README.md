@@ -82,6 +82,8 @@ Reports for ADMIN only: `daily-revenue`, `monthly-revenue`, `annual-revenue`. Fo
 
 `npm test` needs the running system on `localhost:3000` and `localhost:3307`. The tests write to the development database: they cancel their bookings but leave some test accounts behind. `docker compose down -v` gives a clean start.
 
+`npm run test:race` calls the booking procedures directly in MySQL: 50 parallel requests for the same stay (4 situations, 20 rounds each), the same request 10 times, and 40 payments at the moment the hold ends. It takes about two minutes and ends with `All concurrency tests passed.` Set `RACE_ROUNDS=5` for a quick run.
+
 ## Known limits
 
 - Payment and e-mail are simulated.

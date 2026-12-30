@@ -11,9 +11,10 @@ for f in 06_tests_part2 06_tests_schema; do
 done
 bash sql/06_tests_security.sh
 cd web && npm install && npm test
+npm run test:race
 ```
 
-Expected: 20, 46, 55 and 43 passed.
+Expected: 20, 46, 55 and 43 passed, then `All concurrency tests passed.`
 
 ## What is covered
 
@@ -26,7 +27,7 @@ Expected: 20, 46, 55 and 43 passed.
 | FR6 reports and CSV | `api.test.js` "reports"; T14 | done |
 | FR7 audit | T13; `api.test.js` role change | done |
 | FR8, NFR7 events processed once | Checked by hand, see below | write down again with screenshots |
-| NFR1 last room | `booking.test.js` "50 guests" | done |
+| NFR1 last room | `booking.test.js` "50 guests"; `web/tests/race.js` (80 rounds, repeated requests, late payments) | done |
 | NFR2 grants, roles, encryption, injection | `sql/06_tests_security.sh` (55 passed) | done |
 | NFR3 performance | `sql/05_perf_seed.sql` and `sql/05_perf.sql` are ready | run on 700k dataset and record timings |
 | NFR4 constraints and foreign keys | `sql/06_tests_schema.sql` | done |
