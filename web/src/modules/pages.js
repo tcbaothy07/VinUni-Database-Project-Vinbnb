@@ -21,8 +21,8 @@ router.get("/bookings", (_req, res) => res.render("bookings", { title: "My booki
 router.get("/bookings/:id", (_req, res) => res.render("booking", { title: "Your booking" }));
 
 // Host and admin
-router.get("/manage", (_req, res) => res.render("soon", { title: "Hotels", needsLogin: true }));
-router.get("/manage/:id", (_req, res) => res.render("soon", { title: "Edit hotel", needsLogin: true }));
+router.get("/manage", (_req, res) => res.render("manage", { title: "Hotels" }));
+router.get("/manage/:id", (_req, res) => res.render("manage-hotel", { title: "Edit hotel" }));
 router.get("/calendar", (_req, res) => res.render("soon", { title: "Calendar", needsLogin: true }));
 
 // Admin

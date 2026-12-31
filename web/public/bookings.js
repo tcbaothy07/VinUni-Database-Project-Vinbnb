@@ -1,7 +1,7 @@
 // My bookings: reads the list once and shows it in three tabs. A past stay can get a review.
 import { api } from "/api.js";
 import { onSubmit } from "/form.js";
-import { copyTemplate, money, shortDate, showMessage, showPhoto, showStatus } from "/show.js";
+import { copyTemplate, money, showMessage, showPhoto, showStatus, stayDates } from "/show.js";
 
 const find = (selector) => document.querySelector(selector);
 const message = find("#message");
@@ -18,13 +18,6 @@ const TABS = {
 
 let bookings = [];
 let reviewed; // the booking in the review dialog
-
-// "Jan 15 to Jan 18, 2027". The first year is only there when the stay goes over New Year.
-function stayDates({ check_in: checkIn, check_out: checkOut }) {
-  const sameYear = checkIn.slice(0, 4) === checkOut.slice(0, 4);
-  const start = sameYear ? shortDate(checkIn).split(",")[0] : shortDate(checkIn);
-  return `${start} to ${shortDate(checkOut)}`;
-}
 
 function showTrip(booking) {
   const isPending = booking.booking_status === "PENDING_PAYMENT";

@@ -10,6 +10,8 @@ export const TEXTS = {
   ROOM_IN_USE: "It still has rooms or bookings, so it cannot be deleted.",
   ROOM_TYPE_IN_USE: "It still has rooms or bookings, so it cannot be deleted.",
   RATE_LIMITED: "Too many tries. Please wait a few minutes.",
+  FORBIDDEN: "You have no access to this page", // the wrong role
+  UNAUTHORIZED: "You have no access to this page", // the hotel of another host
 };
 
 export async function api(path, { method = "GET", body, headers } = {}) {

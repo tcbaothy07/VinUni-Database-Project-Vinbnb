@@ -265,3 +265,8 @@ dialog::backdrop { background: var(--veil); }
 
 /* My bookings: the buttons stand under the price, on the right side */
 .trip .actions { justify-content: flex-end; }
+
+/* Hotels: a checkbox next to its label, buttons in a table, and <fieldset class="pages"> without its frame */
+.check { display: flex; gap: .5rem; align-items: center; }
+td .actions { justify-content: flex-end; }
+fieldset.pages { margin-inline: 0; padding: 0; border: 0; }

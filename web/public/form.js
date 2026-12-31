@@ -1,4 +1,4 @@
-// Sends a form and shows its errors. Every field has a <p class="field-error" id="NAME-error">,
+// Sends a form and shows its errors. Every <div class="field"> has a <p class="field-error">,
 // and the form has one <p class="notice"> for all other messages.
 
 // These two errors belong to one field, but the API sends no `details` with them
@@ -6,7 +6,7 @@ const FIELD_OF_CODE = { WRONG_LOGIN: "password", EMAIL_TAKEN: "email" };
 
 function showFieldError(form, name, text) {
   const field = form.elements[name];
-  const error = form.querySelector(`#${name}-error`);
+  const error = field.closest(".field").querySelector(".field-error");
   field.ariaInvalid = text ? "true" : null;
   error.textContent = text;
   error.hidden = !text;
@@ -29,7 +29,15 @@ function showError(form, error) {
   form.querySelector("[aria-invalid='true']").focus();
 }
 
+// Empties a form in a dialog before it opens again, with its old errors
+export function clearForm(form) {
+  form.reset();
+  for (const field of form.querySelectorAll("[aria-invalid]")) showFieldError(form, field.name, "");
+  showNotice(form, "info", "");
+}
+
 // send(values) makes the request. `values` holds the fields by their names.
+// It can return a text, which the form shows as a success message.
 export function onSubmit(form, send) {
   const button = form.querySelector("button");
   form.addEventListener("submit", async (event) => {
@@ -39,8 +47,8 @@ export function onSubmit(form, send) {
     showNotice(form, "info", "Please wait...");
     button.disabled = true;
     try {
-      await send(values);
-      showNotice(form, "info", "");
+      const text = await send(values);
+      showNotice(form, "success", text ?? "");
     } catch (error) {
       showError(form, error);
     } finally {
