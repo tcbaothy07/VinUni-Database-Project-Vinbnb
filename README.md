@@ -79,17 +79,7 @@ The core question: **how can many guests compete for the last room without it be
  
 ## System architecture
  
-```mermaid
-flowchart LR
-    UI["Browser<br/>EJS, Chart.js"] -->|"/api, cookie"| WEB["web<br/>Node.js, Express"]
-    WEB -->|"CALL procedures, SELECT views<br/>as vinbnb_app"| DB[("MySQL 8.4<br/>rules, locks, triggers")]
-    WEB <-->|"cache, queue, rate limit"| REDIS[("Redis<br/>optional")]
-    DB -->|"binary log<br/>as vinbnb_cdc"| DBZ["Debezium"]
-    DBZ -->|"outbox_events"| KAFKA["Kafka"]
-    KAFKA --> WORKER["worker<br/>Node.js"]
-    WORKER -->|"consumer_inbox"| DB
-    WORKER -->|"clear search cache"| REDIS
-```
+![System architecture: the browser calls the web service, which calls MySQL and optionally Redis; Debezium, Kafka and the worker handle events after the commit](docs/diagrams/png/system-architecture.png)
 
 MySQL alone keeps the data correct. If Redis stops, the site is only without cache; if Kafka or Debezium stops, bookings continue and the events arrive later.
 
@@ -125,6 +115,8 @@ npm run test:race     # 50 parallel bookings, repeated requests, late payments
  
 ### Event flow
  
+![Event flow: a booking change and its outbox row commit together, Debezium and Kafka carry the event, and the worker processes it once](docs/diagrams/png/event-flow.png)
+
 | Step | Flow | Why it matters |
 |---|---|---|
 | 1 | Web app calls a stored procedure | Business rules stay inside the database |
@@ -188,7 +180,7 @@ Full design document (requirements, ERD, 3NF proof, DDL, project plan): [`docs/e
  
 **2. 365 days of rows generated in advance.** Because every sellable room-night already exists, a booking only *updates* rows, so the transaction knows exactly which rows to lock. If rows were created at booking time, two guests could insert the same night at the same moment, and rows that don't exist yet can't be locked. The window is kept up to date by a daily event (`ev_extend_availability`) and by `sp_add_room` for new rooms, and its size stays bounded (rooms × 365).
  
-**3. Row locks instead of `SERIALIZABLE`.** `sp_create_booking` locks the needed rows with `SELECT ... FOR UPDATE` (always in `(room_id, stay_date)` order, which avoids deadlocks), then runs `UPDATE ... WHERE status = 'OPEN'` and checks how many rows changed. A second guest racing for the same room waits, then sees `HELD` and fails cleanly. `SERIALIZABLE` would lock far more than needed and cause more deadlocks.
+**3. Row locks instead of `SERIALIZABLE`.** `sp_create_booking` first locks the `room_types` row with `SELECT ... FOR UPDATE`, so bookings for the same room type run one at a time while other room types are not blocked. It then checks the rooms in `id` order, locking each room's nights in `room_availability` until it finds one that is open for the whole stay. This fixed lock order lowers the risk of deadlocks. Finally it runs `UPDATE ... WHERE status = 'OPEN'` and checks how many rows changed, as a second safeguard. A second guest racing for the last room waits at the `room_types` lock, then finds no open room and gets `ROOM_UNAVAILABLE`. `SERIALIZABLE` would lock far more than needed and cause more deadlocks.
  
 **4. Transactional outbox.** A trigger writes the booking's event to `outbox_events` in the same transaction as the booking change, so both commit or both roll back. If the app saved to MySQL and then sent to Kafka separately, a crash in between could lose the event or announce a booking that never happened.
  
@@ -216,36 +208,15 @@ Full design document (requirements, ERD, 3NF proof, DDL, project plan): [`docs/e
  
 ### Booking status
  
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING_PAYMENT: sp_create_booking
-    PENDING_PAYMENT --> CONFIRMED: payment succeeded
-    PENDING_PAYMENT --> EXPIRED: 15-min hold passed
-    PENDING_PAYMENT --> CANCELLED: guest cancels
-    CONFIRMED --> CANCELLED: cancel before check-in day
-    CONFIRMED --> COMPLETED: after check-out
-    COMPLETED --> [*]
-    CANCELLED --> [*]
-    EXPIRED --> [*]
-```
+![Booking status: PENDING_PAYMENT becomes CONFIRMED, EXPIRED or CANCELLED; CONFIRMED becomes COMPLETED or CANCELLED; the other three are final](docs/erd/png/06-booking-state.png)
  
 ### Two guests, one last room
  
-```mermaid
-sequenceDiagram
-    participant A as Guest A
-    participant B as Guest B
-    participant DB as MySQL (sp_create_booking)
-    A->>DB: START TRANSACTION + SELECT ... FOR UPDATE (Room 101, Dec 20–21)
-    B->>DB: START TRANSACTION + SELECT ... FOR UPDATE (same rows)
-    Note over B,DB: B waits, rows are locked by A
-    A->>DB: UPDATE status = 'HELD' WHERE status = 'OPEN' → 2 rows
-    A->>DB: COMMIT
-    DB-->>A: Booking created (PENDING_PAYMENT)
-    Note over B,DB: Lock released, B now reads HELD
-    B->>DB: UPDATE ... WHERE status = 'OPEN' → 0 rows
-    DB-->>B: ROLLBACK, ROOM_UNAVAILABLE
-```
+Room type with one room left, stay from December 20 to 22 (two nights). Both guests run `sp_create_booking` at the same moment.
+
+![Two guests, one last room: guest A locks the room type, holds both nights and commits; guest B waits, then finds no open night and gets ROOM_UNAVAILABLE](docs/diagrams/png/last-room-sequence.png)
+
+The lock on the `room_types` row makes B wait. When B continues, it reads the nights as A left them, so it finds none open.
  
 ### MySQL objects
  
@@ -254,7 +225,7 @@ sequenceDiagram
 | Stored procedures | 21 for booking, payment, inventory, catalog and reports; 5 for accounts |
 | Triggers | Audit, booking status check, review eligibility, outbox |
 | Views | `v_property_catalog`, `v_booking_detail`, revenue, occupancy and cancellation reports |
-| Events | `ev_expire_holds`, `ev_extend_availability`, `ev_refresh_daily_stats` |
+| Events | `ev_expire_holds`, `ev_extend_availability`, `ev_complete_stays`, `ev_refresh_daily_stats` |
 | Functions | `fn_occupancy_rate`, `fn_is_stay_available` |
 | Tuning | Composite indexes; `audit_logs` partitioned by month |
  
@@ -344,6 +315,7 @@ Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` 
 ├── web/                   # Node.js + Express: API, event worker, tests (UI in views/, public/)
 ├── docker/                # Debezium connector, Kafka topics
 ├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
+├── docs/diagrams/         # README diagrams (HTML source + PNG)
 ├── docs/                  # guides below, report, slides
 └── docker-compose.yml
 ```
