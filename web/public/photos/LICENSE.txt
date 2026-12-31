@@ -1,6 +1,6 @@
 The hotel photos come from the SmartHotel360 sample by Microsoft:
 https://github.com/microsoft/SmartHotel360-Backend
-They were cropped to 4:3. Licence of that project:
+They were cropped to 4:3. The wide photo home-1.jpg comes from the same project. Licence of that project:
 
     MIT License
 
