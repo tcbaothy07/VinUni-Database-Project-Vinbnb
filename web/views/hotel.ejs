@@ -1,0 +1,72 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <div class="title-row">
+    <div>
+      <h1 id="name">Hotel</h1>
+      <p class="muted" id="address"></p>
+    </div>
+    <div class="score" id="score" hidden><b></b><span><strong></strong><span class="muted"></span></span></div>
+  </div>
+  <p class="notice space" id="message" role="status">Loading the hotel...</p>
+
+  <div id="hotel" hidden>
+    <div class="photos"><img alt=""><img alt=""><img alt=""></div>
+    <p class="space" id="description"></p>
+    <h2 class="space">Facilities</h2>
+    <ul class="facilities space" id="facilities"></ul>
+
+    <h2 class="section" id="rooms">Available rooms</h2>
+    <form class="stay-form space" id="stay-form" method="get" action="#rooms" autocomplete="off">
+      <div class="field">
+        <label for="checkIn">Check-in</label>
+        <input id="checkIn" name="checkIn" type="date" required>
+      </div>
+      <div class="field">
+        <label for="checkOut">Check-out</label>
+        <input id="checkOut" name="checkOut" type="date" required>
+      </div>
+      <div class="field">
+        <label for="guests">Guests</label>
+        <input id="guests" name="guests" type="number" min="1" max="50" required>
+      </div>
+      <button class="button secondary">Change search</button>
+    </form>
+    <p class="notice space" id="room-message" role="status">Searching for free rooms...</p>
+    <div class="table-wrap space" id="room-table" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th>Room type</th>
+            <th>Sleeps</th>
+            <th class="num" id="price-title"></th>
+            <th>Good to know</th>
+            <th><span class="visually-hidden">Reserve</span></th>
+          </tr>
+        </thead>
+        <tbody id="room-rows"></tbody>
+      </table>
+    </div>
+
+    <h2 class="section">Guest reviews</h2>
+    <p class="muted small" id="review-note"></p>
+    <div class="space" id="reviews"></div>
+  </div>
+</main>
+
+<template id="room-row">
+  <tr>
+    <td><strong data-text="name"></strong><br><span class="muted small" data-text="description"></span></td>
+    <td data-text="capacity"></td>
+    <td class="num"><strong data-text="price"></strong></td>
+    <td><span class="small good">Free cancellation<br></span><span class="small muted" data-text="rooms"></span></td>
+    <td><button class="button" type="button">Reserve</button></td>
+  </tr>
+</template>
+<template id="review">
+  <div class="review">
+    <p><strong data-text="rating"></strong> <span class="muted small" data-text="date"></span></p>
+    <p data-text="comment"></p>
+  </div>
+</template>
+<script type="module" src="/hotel.js"></script>
+<%- include("partials/footer") %>

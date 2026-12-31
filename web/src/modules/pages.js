@@ -4,8 +4,11 @@ const { Router } = require("express");
 const router = Router();
 
 // Everyone can open these pages
-router.get("/", (_req, res) => res.render("soon", { title: "Find your next stay in Vietnam", needsLogin: false }));
-router.get("/properties/:id", (_req, res) => res.render("soon", { title: "Hotel", needsLogin: false }));
+// The search form writes its fields into the address: with a check-in date it is a search
+router.get("/", (req, res) => (req.query.checkIn
+  ? res.render("results", { title: "Search results" })
+  : res.render("home", { title: "Find your next stay in Vietnam" })));
+router.get("/properties/:id", (_req, res) => res.render("hotel", { title: "Hotel" }));
 router.get("/login", (_req, res) => res.render("login", { title: "Log in" }));
 router.get("/register", (_req, res) => res.render("register", { title: "Register" }));
 

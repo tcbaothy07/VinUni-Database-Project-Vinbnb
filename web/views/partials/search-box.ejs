@@ -1,0 +1,19 @@
+<form class="search-box" id="search-form" method="get" action="/" autocomplete="off">
+  <div class="field">
+    <label for="city">Where to?</label>
+    <select id="city" name="city"><option value="">All cities</option></select>
+  </div>
+  <div class="field">
+    <label for="checkIn">Check-in</label>
+    <input id="checkIn" name="checkIn" type="date" required>
+  </div>
+  <div class="field">
+    <label for="checkOut">Check-out</label>
+    <input id="checkOut" name="checkOut" type="date" required>
+  </div>
+  <div class="field">
+    <label for="guests">Guests</label>
+    <input id="guests" name="guests" type="number" min="1" max="50" required>
+  </div>
+  <button class="button">Search</button>
+</form>
