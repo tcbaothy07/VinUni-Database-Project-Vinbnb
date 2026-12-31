@@ -34,13 +34,26 @@ const roomTypeFields = {
 const required = (fields, names) => Joi.object(fields).fork(names, (f) => f.required());
 
 // ---- properties --------------------------------------------------------------
-router.get("/host/properties", validate({ query: paging }), async (req, res) => {
-  const all = req.user.role === "ADMIN";
-  res.json(await page({
-    select: "*", from: "v_property_catalog", where: all ? [] : ["host_id = ?"], params: all ? [] : [req.user.id],
-    orderBy: "property_id", ...req.query,
-  }));
-});
+const contains = (text) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;   // % and _ are wildcards in LIKE
+const PROPERTY_SORT = {
+  newest: "property_id DESC", name_asc: "property_name, property_id", city_asc: "city, property_name, property_id",
+  price_asc: "min_base_price, property_id", rating_desc: "avg_rating DESC, property_id",
+};
+router.get("/host/properties",
+  validate({ query: {
+    q: Joi.string().trim().max(100).allow(""), city: Joi.string().trim().max(100).allow(""),
+    status: propertyFields.status, sort: Joi.string().valid(...Object.keys(PROPERTY_SORT)).default("name_asc"), ...paging,
+  } }),
+  async (req, res) => {
+    const { q, city, status, sort, ...paged } = req.query;
+    const where = [];
+    const params = [];
+    if (req.user.role !== "ADMIN") { where.push("host_id = ?"); params.push(req.user.id); }
+    if (q) { where.push("property_name LIKE ?"); params.push(contains(q)); }
+    if (city) { where.push("city LIKE ?"); params.push(contains(city)); }
+    if (status) { where.push("status = ?"); params.push(status); }
+    res.json(await page({ select: "*", from: "v_property_catalog", where, params, orderBy: PROPERTY_SORT[sort], ...paged }));
+  });
 
 // Everything the "manage property" page needs, also for an INACTIVE property
 router.get("/host/properties/:id", validate({ params: { id } }), async (req, res) => {

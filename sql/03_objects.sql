@@ -2702,10 +2702,9 @@ BEGIN
   CALL sp_complete_stays(v_completed);
 END$$
 
--- Refresh pre-aggregated daily_property_stats nightly at 02:00 (last 7 days + next 30 days)
+-- Refresh pre-aggregated daily_property_stats every 5 minutes (last 7 days + next 30 days)
 CREATE EVENT ev_refresh_daily_stats
-ON SCHEDULE EVERY 1 DAY
-STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 1 DAY + INTERVAL 2 HOUR)
+ON SCHEDULE EVERY 5 MINUTE
 DO
 BEGIN
   CALL sp_refresh_daily_stats(

@@ -2,6 +2,7 @@
 const { Router } = require("express");
 const { call, query } = require("../db/mysql");
 const { withLock } = require("../infra/lock");
+const { invalidate } = require("../infra/cache");
 const { requireUser } = require("../middlewares/auth");
 const { rateLimit } = require("../middlewares/rate-limit");
 const { validate, Joi, id, date, money, paging } = require("../middlewares/validate");
@@ -89,6 +90,7 @@ router.post("/bookings/:id/review", limited,
     await ownBooking(req.params.id, req.user.id);
     const { review_id: reviewId } = await call("sp_submit_review",
       [req.user.id, req.params.id, req.body.rating, req.body.comment || null], ["review_id"]);
+    await invalidate("catalog").catch(() => {});   // show the new review at once
     res.status(201).json({ data: { review_id: reviewId } });
   });
 

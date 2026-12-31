@@ -58,7 +58,8 @@ All paths start with `/api`.
 | POST `/bookings/:id/payments` | own | `amount` = `total_amount`, `method` |
 | POST `/bookings/:id/cancel` | own | `reason` |
 | POST `/bookings/:id/review` | own, completed | `rating` 1 to 5, `comment` |
-| GET, POST `/host/properties` | HOST, ADMIN | `name`, `city`, `address`, `description`, `status` |
+| GET `/host/properties` | HOST, ADMIN | `q`, `city`, `status`, `sort`, `page`, `limit` |
+| POST `/host/properties` | HOST, ADMIN | `name`, `city`, `address`, `description`, `status` |
 | GET `/host/properties/:id` | owner, ADMIN | returns room types, rooms and amenities too, also when INACTIVE |
 | PATCH, DELETE `/host/properties/:id` | owner, ADMIN | any of the fields above |
 | PUT, DELETE `/host/properties/:id/amenities/:amenityId` | owner, ADMIN | |
@@ -70,12 +71,13 @@ All paths start with `/api`.
 | PUT `/host/rooms/:id/closed` | owner, ADMIN | `startDate`, `endDate` (included), `closed` |
 | GET `/host/properties/:id/calendar` | owner, ADMIN | `from`, `to` (63 days at most) |
 | GET `/host/properties/:id/bookings` | owner, ADMIN | `page`, `limit` |
-| GET `/admin/users`, PATCH `/admin/users/:id` | ADMIN | filter or change `role`, `status` |
+| GET `/admin/users` | ADMIN | `q` (name or e-mail), `role`, `status`, `sort`, `page`, `limit` |
+| PATCH `/admin/users/:id` | ADMIN | `role`, `status` |
 | POST `/admin/amenities`, PATCH, DELETE `/admin/amenities/:id` | ADMIN | `code`, `name`, `icon` |
 | GET `/admin/audit` | ADMIN | `table`, `recordId`, `page`, `limit` |
 | GET `/reports/:name` | ADMIN; HOST for own properties | `format` = `json` or `csv` |
 
-Sort values: `price_asc`, `price_desc`, `rating_desc`, `name_asc`.
+Sort values: `price_asc`, `price_desc`, `rating_desc`, `name_asc`; for `/host/properties` `newest`, `name_asc`, `city_asc`, `price_asc`, `rating_desc`; for `/admin/users` `id`, `name_asc`, `newest`.
 Reports for ADMIN only: `daily-revenue`, `monthly-revenue`, `annual-revenue`. For HOST too: `property-revenue`, `occupancy`, `cancellation`, `top-properties`.
 
 ## Tests
