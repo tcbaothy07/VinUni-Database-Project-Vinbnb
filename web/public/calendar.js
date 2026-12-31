@@ -10,7 +10,7 @@ const hotelList = find("#hotel");
 const controls = [hotelList, find("#earlier"), find("#later")];
 
 const NIGHTS = 14;
-const WORDS = { OPEN: "Free", HELD: "Waiting for payment", BOOKED: "Booked", CLOSED: "Closed" };
+const WORDS = { OPEN: "Free", HELD: "Waiting", BOOKED: "Booked", CLOSED: "Closed" }; // short, for a small cell
 
 let hotels = [];
 let from = today; // the first night in the table
@@ -39,8 +39,10 @@ function showRoom(nights, cells) {
   for (const night of nights) {
     const status = cells.find((cell) => cell.stay_date === night)?.status;
     const cell = copyTemplate("#cell", { word: status ? WORDS[status] : "No data" });
+    // A free night is an empty white cell, so its word is only for screen readers
+    if (!status || status === "OPEN") cell.querySelector("span").className = "visually-hidden";
     if (status) cell.dataset.status = status;
-    else cell.append("–"); // a white cell would mean "Free"
+    else cell.append("–"); // an empty cell would mean "Free"
     row.append(cell);
   }
   find("#rooms").append(row);

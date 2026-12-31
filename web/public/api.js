@@ -41,9 +41,13 @@ export async function api(path, { method = "GET", body, headers } = {}) {
 
 const START_PAGE = { GUEST: "/", HOST: "/manage", ADMIN: "/dashboard" };
 
-// Back to the page that asked for the log-in, or to the start page of the role
+// Back to the page that asked for the log-in, or to the start page of the role.
+// The promise never ends, so the button of the form stays off until the next page opens.
 export function goAfterLogin(user) {
   const returnTo = sessionStorage.getItem("returnTo");
   sessionStorage.removeItem("returnTo");
+  // The back button can show this page again with its button still off. A reload switches it on.
+  addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
   location.href = returnTo || START_PAGE[user.role];
+  return new Promise(() => {});
 }

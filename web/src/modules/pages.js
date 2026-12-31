@@ -30,4 +30,7 @@ router.get("/dashboard", (_req, res) => res.render("dashboard", { title: "Dashbo
 router.get("/admin/users", (_req, res) => res.render("users", { title: "Users" }));
 router.get("/admin/audit", (_req, res) => res.render("audit", { title: "Audit log" }));
 
+// Every other address. app.js answers wrong addresses under /api before this, with JSON.
+router.use((_req, res) => res.status(404).render("not-found", { title: "Page not found" }));
+
 module.exports = router;

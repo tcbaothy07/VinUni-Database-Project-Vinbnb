@@ -129,5 +129,7 @@ try {
   if (location.hash === "#rooms") find("#rooms").scrollIntoView(); // after "Change search"
   await searchRooms(hotel);
 } catch (error) {
-  showMessage(find("#message"), error.message, "error");
+  // VALIDATION_ERROR: the address has no number, like /properties/abc
+  const isMissing = ["VALIDATION_ERROR", "PROPERTY_NOT_FOUND"].includes(error.code);
+  showMessage(find("#message"), isMissing ? "This hotel does not exist." : error.message, "error");
 }

@@ -1,7 +1,7 @@
 // Audit log: who changed what. The database saves the fields of a record before and after a change,
 // and this page shows only the fields that differ.
 import { api } from "/api.js";
-import { copyTemplate, dateTime, money, ROLE_WORDS, shortDate, showMessage, showPages, stayDates } from "/show.js";
+import { copyTemplate, dateTime, money, ROLE_WORDS, shortDate, showMessage, showPages, STATUS_WORDS, stayDates } from "/show.js";
 
 const find = (selector) => document.querySelector(selector);
 const message = find("#message");
@@ -21,6 +21,8 @@ const fieldName = (field) => (field[0].toUpperCase() + field.slice(1)).replaceAl
 
 function valueText(field, value) {
   if (value === undefined || value === null) return "";
+  if (field === "status") return STATUS_WORDS[value] ?? value;
+  if (field === "role") return ROLE_WORDS[value] ?? value;
   if (typeof value === "number" && /amount|price/.test(field)) return money(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return shortDate(value);
   if (/^\d{4}-\d{2}-\d{2} \d{2}:/.test(value)) return dateTime(value);

@@ -43,10 +43,11 @@ export function showPhoto(image, propertyId, number = 1) {
   image.src = `/photos/${propertyId}-${number}.jpg`;
 }
 
-const STATUS_WORDS = {
+export const STATUS_WORDS = {
   PENDING_PAYMENT: "Waiting for payment", CONFIRMED: "Confirmed", COMPLETED: "Completed",
   CANCELLED: "Cancelled", EXPIRED: "Expired", ACTIVE: "Active", INACTIVE: "Inactive",
   BLOCKED: "Blocked", DELETED: "Deleted",
+  PENDING: "Waiting for payment", SUCCEEDED: "Paid", REFUNDED: "Paid back", FAILED: "Failed", // of a payment
 };
 export const ROLE_WORDS = { GUEST: "Guest", HOST: "Host", ADMIN: "Admin" };
 
@@ -57,6 +58,7 @@ export function showStatus(element, status) {
 }
 
 // Fills <fieldset class="pages">. meta comes from the API, open(number) reads another page.
+// With only one page there is nothing to open, so the buttons disappear.
 export function showPages(element, meta, open) {
   const [previous, next] = element.querySelectorAll("button");
   const go = async (number) => {
@@ -69,7 +71,7 @@ export function showPages(element, meta, open) {
   next.disabled = meta.page >= meta.pages;
   previous.onclick = () => go(meta.page - 1);
   next.onclick = () => go(meta.page + 1);
-  element.hidden = !meta.total;
+  element.hidden = meta.pages <= 1;
 }
 
 // Fills <div class="score"> of a hotel: the number, a word and the number of reviews

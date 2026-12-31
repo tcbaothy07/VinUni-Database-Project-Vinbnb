@@ -36,23 +36,29 @@ export function clearForm(form) {
   showNotice(form, "info", "");
 }
 
+// While a request runs, all buttons of the form are off, and the Escape key does not close its dialog
+function setBusy(form, busy) {
+  for (const button of form.querySelectorAll("button")) button.disabled = busy;
+  const dialog = form.closest("dialog");
+  if (dialog) dialog.closedBy = busy ? "none" : "closerequest";
+}
+
 // send(values) makes the request. `values` holds the fields by their names.
 // It can return a text, which the form shows as a success message.
 export function onSubmit(form, send) {
-  const button = form.querySelector("button");
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); // the script sends the data, not the browser
     const values = Object.fromEntries(new FormData(form));
     for (const name of Object.keys(values)) showFieldError(form, name, "");
     showNotice(form, "info", "Please wait...");
-    button.disabled = true;
+    setBusy(form, true);
     try {
       const text = await send(values);
       showNotice(form, "success", text ?? "");
     } catch (error) {
       showError(form, error);
     } finally {
-      button.disabled = false;
+      setBusy(form, false);
     }
   });
 }

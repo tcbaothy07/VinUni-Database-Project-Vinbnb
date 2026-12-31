@@ -69,7 +69,7 @@ onSubmit(reviewForm, async (values) => {
   reviewed.review_rating = values.rating;
   dialog.close();
   showTab("past");
-  showMessage(message, "Your review is sent. Thank you.", "success");
+  showMessage(message, "Your review was sent. Thank you.", "success");
 });
 find("#review-close").addEventListener("click", () => dialog.close());
 

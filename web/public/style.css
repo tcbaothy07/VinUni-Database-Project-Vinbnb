@@ -46,7 +46,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { min-width: 64rem; margin: 0; color: var(--ink); background: var(--white); font: 400 1rem/1.5 var(--font); }
+body { display: flex; flex-direction: column; min-width: 64rem; min-height: 100vh; margin: 0; color: var(--ink); background: var(--white); font: 400 1rem/1.5 var(--font); }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.25; font-weight: 600; text-wrap: balance; }
 h1 { font-size: 1.75rem; }
@@ -96,7 +96,7 @@ main.wrap { padding-block: 2rem 4rem; }
 .site-header:has(+ .hero) .site-nav a.button:hover { background: var(--brand-soft); color: var(--ink); }
 .site-header:has(+ .hero) :focus-visible { outline-color: var(--white); }
 
-.site-footer { padding-block: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
+.site-footer { margin-top: auto; /* at the bottom of the window on short pages */ padding-block: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
 
 /* Search box ----------------------------------------------------------------- */
 .search-box { display: grid; grid-template-columns: 1.5fr 1.1fr 1.1fr .7fr auto; gap: .75rem; align-items: end; padding: 1rem; border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: var(--shadow); }
@@ -107,7 +107,8 @@ main.wrap { padding-block: 2rem 4rem; }
 .field > label { font-size: .875rem; font-weight: 600; }
 .field-error { color: var(--red); font-size: .875rem; }
 input, select, textarea { width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--white); color: inherit; font: inherit; }
-input[type="checkbox"], input[type="radio"] { width: 1.125rem; height: 1.125rem; min-height: 0; accent-color: var(--brand); }
+select { padding-left: .5rem; } /* the browser adds 4px, so the text is in line with the other fields */
+input[type="checkbox"], input[type="radio"] { margin: 0; width: 1.125rem; height: 1.125rem; min-height: 0; accent-color: var(--brand); }
 [aria-invalid="true"] { border: 2px solid var(--red); }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .5rem 1.25rem; border: 1px solid var(--brand); border-radius: 6px; background: var(--brand); color: var(--white); font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .button:hover { background: var(--brand-dark); }
@@ -129,16 +130,17 @@ input[type="checkbox"], input[type="radio"] { width: 1.125rem; height: 1.125rem;
 .empty { padding-block: 2.5rem; text-align: center; color: var(--muted); }
 
 /* Review score ------------------------------------------------------------------ */
-.score { display: inline-flex; align-items: center; gap: .5rem; line-height: 1.25; }
+.score { display: inline-flex; align-items: center; gap: .5rem; line-height: 1.25; text-align: left; }
 .score b { padding: .375rem .5rem; border-radius: 6px; background: var(--brand); color: var(--white); font-variant-numeric: tabular-nums; }
 .score span { display: grid; font-size: .875rem; }
 
-/* Home: popular hotels ------------------------------------------------------------ */
+/* Home: best rated hotels --------------------------------------------------------- */
 .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1rem; }
-.card { overflow: hidden; padding-bottom: 1rem; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
+.card { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 1rem; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
 .card img { aspect-ratio: 4 / 3; }
 .card > :not(img) { margin-inline: .875rem; }
 .card h3 { margin-top: .75rem; font-size: 1rem; }
+.card h3 + p { margin-bottom: auto; } /* free space goes under the city, so all scores and prices are in line */
 .card:hover h3 { text-decoration: underline; }
 .card .score { margin-block: .5rem; }
 
@@ -161,7 +163,7 @@ input[type="checkbox"], input[type="radio"] { width: 1.125rem; height: 1.125rem;
 .title-row { display: flex; gap: 1rem; align-items: start; justify-content: space-between; }
 .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: 1rem; }
 .photos img { aspect-ratio: 4 / 3; border-radius: 12px; }
-.facilities { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: 0; list-style: none; }
+.facilities { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: .75rem; padding: 0; list-style: none; }
 .facilities li::before { content: "\2713"; margin-right: .5rem; color: var(--green); font-weight: 600; }
 .stay-form { display: grid; grid-template-columns: repeat(3, 11rem) auto; gap: .75rem; align-items: end; justify-content: start; }
 .review + .review { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -210,8 +212,8 @@ tbody tr + tr > * { border-top: 1px solid var(--line); }
 td:last-child:has(> .button, > a) { text-align: right; }
 .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .pages { display: flex; gap: 1rem; align-items: center; margin-top: 1.25rem; }
-del { color: var(--red); }
-ins { color: var(--green); font-weight: 600; text-decoration: none; }
+del { color: var(--muted); } /* no red and green: a new value can also be bad news, like "Cancelled" */
+ins { font-weight: 600; text-decoration: none; }
 
 /* Dashboard ------------------------------------------------------------------------------------ */
 .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
@@ -240,10 +242,13 @@ body:has(#dashboard) { --brand: var(--hotel-1); background: var(--dashboard); }
 .chart-head h2 { font-size: 1.125rem; }
 .chart-box { position: relative; height: 15rem; }
 .charts .wide .chart-box { height: 20rem; }
-.segments { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.segments { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; }
 .segments button { padding: .25rem .75rem; border: 0; background: var(--white); color: inherit; font: inherit; font-size: .875rem; cursor: pointer; }
 .segments button:hover { background: var(--brand-soft); }
 .segments button + button { border-left: 1px solid var(--edge); }
+.segments button:first-child { border-radius: 5px 0 0 5px; }
+.segments button:last-child { border-radius: 0 5px 5px 0; }
+.segments button:focus-visible { position: relative; } /* or the next button covers a part of the focus frame */
 .segments button[aria-pressed="true"] { background: var(--brand); color: var(--white); }
 
 /* Admin calendar: rooms against dates ------------------------------------------------------------ */
@@ -271,5 +276,25 @@ dialog::backdrop { background: var(--veil); }
 td .actions { justify-content: flex-end; }
 fieldset.pages { margin-inline: 0; padding: 0; border: 0; }
 
-/* Calendar: the "–" of a night without data stands in the middle of its cell */
-.calendar td { text-align: center; }
+/* Calendar: the word of a night, or the "–" of a night without data, stands in the middle of its cell */
+.calendar td { text-align: center; font-size: .875rem; font-weight: 600; }
+.calendar td[data-status="BOOKED"] { color: var(--white); }
+
+/* Edit hotel: "Delete hotel" stands far away from "Save changes" */
+.push-right { margin-left: auto; }
+
+/* A title stands in the middle of the button next to it */
+.toolbar:has(> .button, > .actions) { align-items: center; }
+
+/* Users and Edit hotel: quiet buttons in the table rows, without a frame until you point at them or use the Tab key */
+td .actions .button { min-height: 2.25rem; padding: .25rem .5rem; border-color: transparent; }
+td .actions .button:hover { text-decoration: underline; text-underline-offset: 3px; }
+td .actions .button:last-of-type { margin-right: -.5rem; } /* its text ends in line with the table */
+td .status { font-weight: 400; }
+
+/* Calendar: "Room" stands above the room numbers, and only .table-wrap draws the frame around the table */
+.calendar thead th:first-child { padding-left: 1rem; text-align: left; }
+.calendar thead th { border-top: 0; }
+.calendar tbody tr:last-child > * { border-bottom: 0; }
+.calendar tr > :first-child { border-left: 0; }
+.calendar tr > :last-child { border-right: 0; }

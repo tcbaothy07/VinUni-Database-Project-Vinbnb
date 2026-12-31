@@ -97,7 +97,7 @@ function openStatus(user) {
   find("#status-title").textContent = `${isBlocked ? "Unblock" : "Block"} ${user.full_name}?`;
   find("#status-text").textContent = isBlocked
     ? "This person can log in again."
-    : "This person cannot use the account any more, also when they are logged in now. Their bookings stay.";
+    : "This person can no longer use the account, even if they are logged in now. Their bookings stay.";
   button.textContent = isBlocked ? "Unblock" : "Block";
   button.classList.toggle("danger", !isBlocked);
   find("#status-dialog").showModal();
