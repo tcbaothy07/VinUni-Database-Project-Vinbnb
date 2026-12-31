@@ -1,9 +1,9 @@
 // The search form (city, dates, guests) of the home, result and hotel page.
 // The form uses method="get": the browser writes the fields into the address of the page.
 
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+export const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
-function addDays(date, days) {
+export function addDays(date, days) {
   const result = new Date(`${date}T00:00:00Z`);
   result.setUTCDate(result.getUTCDate() + days);
   return result.toISOString().slice(0, 10);

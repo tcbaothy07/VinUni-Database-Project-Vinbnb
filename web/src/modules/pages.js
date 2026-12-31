@@ -13,8 +13,8 @@ router.get("/login", (_req, res) => res.render("login", { title: "Log in" }));
 router.get("/register", (_req, res) => res.render("register", { title: "Register" }));
 
 // Guest
-router.get("/bookings", (_req, res) => res.render("soon", { title: "My bookings", needsLogin: true }));
-router.get("/bookings/:id", (_req, res) => res.render("soon", { title: "Your booking", needsLogin: true }));
+router.get("/bookings", (_req, res) => res.render("bookings", { title: "My bookings" }));
+router.get("/bookings/:id", (_req, res) => res.render("booking", { title: "Your booking" }));
 
 // Host and admin
 router.get("/manage", (_req, res) => res.render("soon", { title: "Hotels", needsLogin: true }));

@@ -31,7 +31,6 @@
       </div>
       <button class="button secondary">Change search</button>
     </form>
-    <p class="notice space" id="room-message" role="status">Searching for free rooms...</p>
     <div class="table-wrap space" id="room-table" hidden>
       <table>
         <thead>
@@ -46,6 +45,8 @@
         <tbody id="room-rows"></tbody>
       </table>
     </div>
+    <%# Below the table: the rows must not move, or a double click could hit "Reserve" of another room %>
+    <p class="notice space" id="room-message" role="status">Searching for free rooms...</p>
 
     <h2 class="section">Guest reviews</h2>
     <p class="muted small" id="review-note"></p>

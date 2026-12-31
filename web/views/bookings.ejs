@@ -1,0 +1,65 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <h1>My bookings</h1>
+  <div class="tabs" role="tablist" aria-label="My bookings">
+    <button type="button" role="tab" id="upcoming" aria-controls="trips" aria-selected="true">Upcoming</button>
+    <button type="button" role="tab" id="past" aria-controls="trips" aria-selected="false">Past</button>
+    <button type="button" role="tab" id="cancelled" aria-controls="trips" aria-selected="false">Cancelled</button>
+  </div>
+  <p class="notice space" id="message" role="status">Loading your bookings...</p>
+  <div class="space" id="trips" role="tabpanel" aria-labelledby="upcoming"></div>
+</main>
+
+<template id="empty">
+  <p class="empty"><span data-text="text"></span> <a href="/">Find a hotel</a></p>
+</template>
+<template id="trip">
+  <article class="trip">
+    <img alt="">
+    <div>
+      <h2 data-text="hotel"></h2>
+      <p class="muted small" data-text="room"></p>
+      <p data-text="dates"></p>
+      <p><span class="status"></span></p>
+      <p class="muted small" data-text="rating"></p>
+    </div>
+    <div class="stack">
+      <p class="price" data-text="price"></p>
+      <div class="actions">
+        <button class="button secondary" type="button">Write a review</button>
+        <a class="button secondary" data-text="link"></a>
+      </div>
+    </div>
+  </article>
+</template>
+
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <form class="stack" id="review-form" method="post" autocomplete="off">
+    <h2 id="review-title">Write a review</h2>
+    <p class="muted" id="review-stay"></p>
+    <div class="field">
+      <label for="rating">Stars</label>
+      <select id="rating" name="rating" required aria-describedby="rating-error">
+        <option value="">Choose 1 to 5 stars</option>
+        <option value="5">5 stars</option>
+        <option value="4">4 stars</option>
+        <option value="3">3 stars</option>
+        <option value="2">2 stars</option>
+        <option value="1">1 star</option>
+      </select>
+      <p class="field-error" id="rating-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="comment">Comment (optional)</label>
+      <textarea id="comment" name="comment" rows="4" maxlength="2000" aria-describedby="comment-error"></textarea>
+      <p class="field-error" id="comment-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button">Send review</button>
+      <button class="button secondary" type="button" id="review-close">Close</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/bookings.js"></script>
+<%- include("partials/footer") %>

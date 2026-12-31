@@ -1,7 +1,14 @@
 // Used by every page: calls the API, and opens the right page after log-in.
 
 // Our own texts for some error codes. For all others we show the message of the API.
-const TEXTS = {
+export const TEXTS = {
+  ROOM_UNAVAILABLE: "This room has just been taken for these dates. Please try other dates.",
+  HOLD_EXPIRED: "Your 15 minutes are over. Please book again.",
+  CAPACITY_EXCEEDED: "This room type is too small for your group.",
+  CANCELLATION_DEADLINE_PASSED: "A paid booking cannot be cancelled from the check-in day.",
+  REVIEW_NOT_ELIGIBLE: "You can write a review after your stay.",
+  ROOM_IN_USE: "It still has rooms or bookings, so it cannot be deleted.",
+  ROOM_TYPE_IN_USE: "It still has rooms or bookings, so it cannot be deleted.",
   RATE_LIMITED: "Too many tries. Please wait a few minutes.",
 };
 

@@ -5,7 +5,10 @@ import { checkStay, countNights, fillStay, setBusy } from "/stay-form.js";
 
 const find = (selector) => document.querySelector(selector);
 const form = find("#stay-form");
+const roomMessage = find("#room-message");
 const propertyId = location.pathname.split("/")[2]; // /properties/2
+let isReserving = false;
+let hasOldPrices = false; // true when the guest changed a field after the search
 
 function showHotel(hotel) {
   document.title = `${hotel.property_name} | Vinbnb`;
@@ -53,8 +56,39 @@ function showRoomType(roomType, free) {
     rooms.className = "small last-room";
   }
   row.querySelector(".good").hidden = !free;
-  row.querySelector("button").disabled = !free; // step 3 adds what the button does
+  // One key for each row. Every click sends the same key, so the API makes only one booking.
+  // "Change search" and the back button load the page again, and that makes new keys.
+  const button = row.querySelector("button");
+  if (free) button.dataset.key = crypto.randomUUID();
+  button.addEventListener("click", () => reserve(roomType.id, button.dataset.key));
   find("#room-rows").append(row);
+}
+
+// "Reserve" is off for a room type that is not free (it has no key), while a request runs, and for old prices
+function updateReserve() {
+  for (const button of document.querySelectorAll("#room-rows button")) {
+    button.disabled = !button.dataset.key || isReserving || hasOldPrices;
+  }
+  if (hasOldPrices) showMessage(roomMessage, 'Press "Change search" to see the new price.');
+}
+
+async function reserve(roomTypeId, key) {
+  const { checkIn, checkOut, guests } = form.elements;
+  isReserving = true;
+  updateReserve();
+  showMessage(roomMessage, "Reserving your room...");
+  try {
+    const { data: booking } = await api("/bookings", {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: { roomTypeId, checkIn: checkIn.value, checkOut: checkOut.value, guestCount: guests.value },
+    });
+    location.href = `/bookings/${booking.booking_id}`; // the buttons stay off until the new page opens
+  } catch (error) {
+    showMessage(roomMessage, error.message, "error");
+    isReserving = false;
+    updateReserve();
+  }
 }
 
 async function searchRooms(hotel) {
@@ -72,15 +106,20 @@ async function searchRooms(hotel) {
     }
     find("#price-title").textContent = `Price for ${count(countNights(form), "night")}`;
     find("#room-table").hidden = !hotel.room_types.length;
-    showMessage(find("#room-message"), hotel.room_types.length ? "" : "This hotel has no rooms yet.");
+    showMessage(roomMessage, hotel.room_types.length ? "" : "This hotel has no rooms yet.");
+    updateReserve();
   } catch (error) {
-    showMessage(find("#room-message"), error.message, "error");
+    showMessage(roomMessage, error.message, "error");
   } finally {
     setBusy(form, false);
   }
 }
 
 fillStay(form);
+form.addEventListener("input", () => {
+  hasOldPrices = true;
+  updateReserve();
+});
 try {
   const { data: hotel } = await api(`/properties/${propertyId}`);
   showHotel(hotel);
