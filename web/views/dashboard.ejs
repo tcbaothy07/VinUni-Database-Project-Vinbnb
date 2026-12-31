@@ -1,0 +1,66 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <div class="toolbar">
+    <h1>Dashboard</h1>
+    <span class="muted small" id="updated"></span>
+  </div>
+  <p class="notice" id="message" role="status">Loading the numbers...</p>
+
+  <div class="space" id="dashboard" hidden>
+    <div class="figures">
+      <div class="figure">Revenue, last 30 days<strong id="revenue"></strong></div>
+      <div class="figure">Occupancy, last 90 days<strong id="occupancy"></strong></div>
+      <div class="figure">Average price per night<strong id="price"></strong></div>
+      <div class="figure">Cancelled bookings<strong id="cancelled"></strong></div>
+    </div>
+
+    <div class="charts">
+      <figure class="wide">
+        <div class="chart-head">
+          <h2>Revenue per day, in million ₫</h2>
+          <div class="actions">
+            <div class="segments" id="periods" role="group" aria-label="Period">
+              <button type="button" value="7" aria-pressed="false">7 days</button>
+              <button type="button" value="30" aria-pressed="true">30 days</button>
+              <button type="button" value="90" aria-pressed="false">90 days</button>
+            </div>
+            <a href="/api/reports/daily-revenue?format=csv">CSV<span class="visually-hidden"> of revenue per day</span></a>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="daily-chart" role="img" aria-label="Revenue per day with its 7-day average"></canvas></div>
+        <p class="empty" hidden>No revenue yet.</p>
+        <figcaption class="muted small">Bars: one day. Yellow line: average of the last 7 days. New bookings appear here after the next database update.</figcaption>
+      </figure>
+      <figure>
+        <div class="chart-head">
+          <h2>Revenue per month</h2>
+          <a href="/api/reports/monthly-revenue?format=csv">CSV<span class="visually-hidden"> of revenue per month</span></a>
+        </div>
+        <div class="chart-box"><canvas id="monthly-chart" role="img" aria-label="Revenue per month"></canvas></div>
+        <p class="empty" hidden>No revenue yet.</p>
+        <figcaption class="muted small">In million ₫. The first and the last month are not complete.</figcaption>
+      </figure>
+      <figure>
+        <div class="chart-head">
+          <h2>Hotels by revenue</h2>
+          <a href="/api/reports/top-properties?format=csv">CSV<span class="visually-hidden"> of hotels by revenue</span></a>
+        </div>
+        <div class="chart-box"><canvas id="hotel-chart" role="img" aria-label="Hotels by revenue"></canvas></div>
+        <p class="empty" hidden>No hotels yet.</p>
+        <figcaption class="muted small">In million ₫, all nights sold.</figcaption>
+      </figure>
+      <figure>
+        <div class="chart-head">
+          <h2>Occupancy per hotel</h2>
+          <a href="/api/reports/occupancy?format=csv">CSV<span class="visually-hidden"> of occupancy per hotel</span></a>
+        </div>
+        <div class="chart-box"><canvas id="occupancy-chart" role="img" aria-label="Occupancy per hotel"></canvas></div>
+        <p class="empty" hidden>No hotels yet.</p>
+        <figcaption class="muted small">Booked nights in %, last 90 days.</figcaption>
+      </figure>
+    </div>
+  </div>
+</main>
+<script src="/vendor/chart.umd.js"></script>
+<script type="module" src="/dashboard.js"></script>
+<%- include("partials/footer") %>

@@ -1,7 +1,11 @@
 // Web UI: one route for every page. The browser scripts in public/ get the data from the API.
-const { Router } = require("express");
+const path = require("node:path");
+const express = require("express");
 
-const router = Router();
+const router = express.Router();
+
+// Chart.js for the dashboard, from our own server
+router.use("/vendor", express.static(path.join(__dirname, "../../node_modules/chart.js/dist")));
 
 // Everyone can open these pages
 // The search form writes its fields into the address: with a check-in date it is a search
@@ -22,7 +26,7 @@ router.get("/manage/:id", (_req, res) => res.render("soon", { title: "Edit hotel
 router.get("/calendar", (_req, res) => res.render("soon", { title: "Calendar", needsLogin: true }));
 
 // Admin
-router.get("/dashboard", (_req, res) => res.render("soon", { title: "Dashboard", needsLogin: true }));
+router.get("/dashboard", (_req, res) => res.render("dashboard", { title: "Dashboard" }));
 router.get("/admin/users", (_req, res) => res.render("soon", { title: "Users", needsLogin: true }));
 router.get("/admin/audit", (_req, res) => res.render("soon", { title: "Audit log", needsLogin: true }));
 
