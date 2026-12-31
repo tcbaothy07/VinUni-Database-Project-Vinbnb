@@ -1,0 +1,49 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <h1>Audit log</h1>
+  <p class="notice space" id="message" role="status">Loading the audit log...</p>
+
+  <div class="space" id="audit" hidden>
+    <form class="toolbar" id="filters" role="search" autocomplete="off">
+      <div class="actions">
+        <div class="field">
+          <label for="table-name">Table</label>
+          <select id="table-name" name="table">
+            <option value="">All</option>
+            <option value="bookings">Bookings</option>
+            <option value="payments">Payments</option>
+            <option value="room_types">Room types</option>
+            <option value="room_availability">Prices</option>
+            <option value="users">Users</option>
+          </select>
+        </div>
+      </div>
+    </form>
+    <div class="table-wrap" id="table">
+      <table>
+        <thead><tr><th>Time</th><th>Who</th><th>Record</th><th>What changed</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="empty" hidden>There are no changes yet.</p>
+    <fieldset class="pages" id="pages" aria-label="Pages">
+      <button class="button secondary" type="button">Previous</button>
+      <span></span>
+      <button class="button secondary" type="button">Next</button>
+    </fieldset>
+  </div>
+</main>
+
+<template id="row">
+  <tr>
+    <td data-text="time"></td>
+    <td><span data-text="who"></span><p class="muted small" data-text="role"></p></td>
+    <td><span data-text="record"></span><p class="muted small" data-text="action"></p></td>
+    <td class="changes"></td>
+  </tr>
+</template>
+<template id="change">
+  <p><span data-text="label"></span> <del data-text="before"></del> <ins data-text="after"></ins></p>
+</template>
+<script type="module" src="/audit.js"></script>
+<%- include("partials/footer") %>

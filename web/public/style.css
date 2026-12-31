@@ -270,3 +270,6 @@ dialog::backdrop { background: var(--veil); }
 .check { display: flex; gap: .5rem; align-items: center; }
 td .actions { justify-content: flex-end; }
 fieldset.pages { margin-inline: 0; padding: 0; border: 0; }
+
+/* Calendar: the "–" of a night without data stands in the middle of its cell */
+.calendar td { text-align: center; }

@@ -11,6 +11,8 @@ const formatDate = (value, options) => new Date(`${value}T00:00:00Z`)
 export const dateText = (value) => formatDate(value);
 export const longDate = (value) => formatDate(value, { weekday: "long" });
 export const shortDate = (value) => formatDate(value, { month: "short" });
+// "2027-01-15 09:30:00" becomes "Jan 15, 2027, 09:30:00". The API already sends Vietnam time.
+export const dateTime = (value) => `${shortDate(value.slice(0, 10))}, ${value.slice(11, 19)}`;
 
 // "Jan 15 to Jan 18, 2027". The first year is only there when the stay goes over New Year.
 export function stayDates({ check_in: checkIn, check_out: checkOut }) {
@@ -44,9 +46,11 @@ export function showPhoto(image, propertyId, number = 1) {
 const STATUS_WORDS = {
   PENDING_PAYMENT: "Waiting for payment", CONFIRMED: "Confirmed", COMPLETED: "Completed",
   CANCELLED: "Cancelled", EXPIRED: "Expired", ACTIVE: "Active", INACTIVE: "Inactive",
+  BLOCKED: "Blocked", DELETED: "Deleted",
 };
+export const ROLE_WORDS = { GUEST: "Guest", HOST: "Host", ADMIN: "Admin" };
 
-// Fills <span class="status"> of a booking or a hotel. The stylesheet gives the dot its colour.
+// Fills <span class="status"> of a booking, a hotel or an account. The stylesheet gives the dot its colour.
 export function showStatus(element, status) {
   element.dataset.status = status;
   element.textContent = STATUS_WORDS[status];

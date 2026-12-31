@@ -23,11 +23,11 @@ router.get("/bookings/:id", (_req, res) => res.render("booking", { title: "Your 
 // Host and admin
 router.get("/manage", (_req, res) => res.render("manage", { title: "Hotels" }));
 router.get("/manage/:id", (_req, res) => res.render("manage-hotel", { title: "Edit hotel" }));
-router.get("/calendar", (_req, res) => res.render("soon", { title: "Calendar", needsLogin: true }));
+router.get("/calendar", (_req, res) => res.render("calendar", { title: "Calendar" }));
 
 // Admin
 router.get("/dashboard", (_req, res) => res.render("dashboard", { title: "Dashboard" }));
-router.get("/admin/users", (_req, res) => res.render("soon", { title: "Users", needsLogin: true }));
-router.get("/admin/audit", (_req, res) => res.render("soon", { title: "Audit log", needsLogin: true }));
+router.get("/admin/users", (_req, res) => res.render("users", { title: "Users" }));
+router.get("/admin/audit", (_req, res) => res.render("audit", { title: "Audit log" }));
 
 module.exports = router;
