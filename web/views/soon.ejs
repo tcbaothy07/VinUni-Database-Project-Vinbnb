@@ -1,0 +1,7 @@
+<%# Temporary: only the title. Each later step gives its page a view of its own. %>
+<%- include("partials/header") %>
+<main class="wrap">
+  <h1><%= title %></h1>
+</main>
+<% if (needsLogin) { %><script type="module" src="/soon.js"></script><% } %>
+<%- include("partials/footer") %>

@@ -1,0 +1,27 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <form class="narrow stack" method="post" id="register-form">
+    <h1>Register</h1>
+    <div class="field">
+      <label for="fullName">Full name</label>
+      <input id="fullName" name="fullName" autocomplete="name" minlength="2" maxlength="150" required aria-describedby="fullName-error">
+      <p class="field-error" id="fullName-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" autocomplete="username" maxlength="255" required aria-describedby="email-error">
+      <p class="field-error" id="email-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-help password-error">
+      <p class="muted small" id="password-help">8 characters or more</p>
+      <p class="field-error" id="password-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <button class="button full">Register</button>
+    <p>Already have an account? <a href="/login">Log in</a></p>
+  </form>
+</main>
+<script type="module" src="/register.js"></script>
+<%- include("partials/footer") %>
