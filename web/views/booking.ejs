@@ -1,0 +1,57 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <h1 id="title">Your booking</h1>
+  <p class="notice space" id="message" role="status">Loading your booking...</p>
+  <p class="space" id="list-link" hidden><a href="/bookings">My bookings</a></p>
+
+  <div class="split space" id="booking" hidden>
+    <div>
+      <div class="box">
+        <div class="stay-head">
+          <img id="photo" alt="">
+          <div>
+            <h2 id="hotel"></h2>
+            <p class="muted" id="room"></p>
+            <p class="muted small" id="city"></p>
+          </div>
+        </div>
+      </div>
+      <div class="box dates">
+        <div><span class="muted small">Check-in</span><strong id="check-in"></strong></div>
+        <div><span class="muted small">Check-out</span><strong id="check-out"></strong></div>
+      </div>
+      <div class="box stack">
+        <h2>Price</h2>
+        <p class="sum"><span id="stay"></span><span id="price"></span></p>
+        <p class="sum total"><span>Total</span><span id="total"></span></p>
+      </div>
+      <p class="muted small space" id="code"></p>
+    </div>
+
+    <aside class="box stack" id="side" aria-label="Status and payment">
+      <p><span class="status" id="status"></span></p>
+      <div id="hold">
+        <p>We keep this room for you for</p>
+        <p class="countdown" id="countdown" role="timer"></p>
+      </div>
+      <p id="side-text" role="status"></p>
+      <button class="button full" type="button" id="pay"></button>
+      <button class="button secondary full" type="button" id="cancel">Cancel booking</button>
+      <a class="button full" id="again">Book again</a>
+      <p class="small" id="free-until"><span class="good">Free cancellation</span> until <span id="last-free-day"></span>.</p>
+      <p class="small muted" id="no-money">This is a course project. No real money is charged.</p>
+    </aside>
+  </div>
+</main>
+
+<%# method="dialog": a button closes the dialog, and the script reads its value %>
+<dialog class="stack" id="cancel-dialog" aria-labelledby="cancel-title">
+  <h2 id="cancel-title">Cancel this booking?</h2>
+  <p id="cancel-text"></p>
+  <form class="actions" method="dialog">
+    <button class="button danger" value="cancel">Cancel booking</button>
+    <button class="button secondary" value="keep" autofocus>Keep booking</button>
+  </form>
+</dialog>
+<script type="module" src="/booking.js"></script>
+<%- include("partials/footer") %>

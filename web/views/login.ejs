@@ -1,0 +1,21 @@
+<%- include("partials/header") %>
+<main class="wrap">
+  <form class="narrow stack" method="post" id="login-form">
+    <h1>Log in</h1>
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" autocomplete="username" required aria-describedby="email-error">
+      <p class="field-error" id="email-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error">
+      <p class="field-error" id="password-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <button class="button full">Log in</button>
+    <p>New here? <a href="/register">Register</a></p>
+  </form>
+</main>
+<script type="module" src="/login.js"></script>
+<%- include("partials/footer") %>

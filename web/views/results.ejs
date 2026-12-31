@@ -1,0 +1,60 @@
+<%- include("partials/header") %>
+<div class="search-strip"><div class="wrap"><%- include("partials/search-box") %></div></div>
+<main class="wrap">
+  <div class="results">
+    <%# form="search-form": these fields belong to the search box, so one form sends everything %>
+    <div class="filters stack">
+      <h2>Filter by price</h2>
+      <div class="field">
+        <label for="minPrice">Lowest price a night</label>
+        <input id="minPrice" name="minPrice" form="search-form" type="number" min="0" step="1000" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="maxPrice">Highest price a night</label>
+        <input id="maxPrice" name="maxPrice" form="search-form" type="number" min="0" step="1000" placeholder="No limit">
+      </div>
+      <button class="button secondary full" form="search-form">Use filter</button>
+    </div>
+    <div>
+      <div class="toolbar">
+        <h1 id="title">Search results</h1>
+        <div class="field">
+          <label for="sort">Sort by</label>
+          <select id="sort" name="sort" form="search-form">
+            <option value="price_asc">Lowest price</option>
+            <option value="price_desc">Highest price</option>
+            <option value="rating_desc">Best rating</option>
+          </select>
+        </div>
+      </div>
+      <p class="notice" id="message" role="status">Searching...</p>
+      <div id="hotels"></div>
+    </div>
+  </div>
+</main>
+
+<template id="hotel-card">
+  <article class="hotel">
+    <img alt="">
+    <div>
+      <h2><a data-text="name"></a></h2>
+      <p class="muted small" data-text="address"></p>
+      <div class="room">
+        <p><strong data-text="room"></strong></p>
+        <p class="small" data-text="capacity"></p>
+        <p class="small good">Free cancellation</p>
+        <p class="small last-room">Only 1 room left</p>
+      </div>
+    </div>
+    <div class="hotel-side">
+      <div class="score"><b></b><span><strong></strong><span class="muted"></span></span></div>
+      <div>
+        <p class="muted small" data-text="stay"></p>
+        <p class="price" data-text="price"></p>
+        <a class="button">See rooms</a>
+      </div>
+    </div>
+  </article>
+</template>
+<script type="module" src="/results.js"></script>
+<%- include("partials/footer") %>
