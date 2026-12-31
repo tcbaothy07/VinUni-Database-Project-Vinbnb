@@ -7,14 +7,18 @@
   <p class="notice" id="message" role="status">Loading the numbers...</p>
 
   <div class="space" id="dashboard" hidden>
-    <div class="figures">
-      <div class="figure">Revenue, last 30 days<strong id="revenue"></strong></div>
-      <div class="figure">Occupancy, last 90 days<strong id="occupancy"></strong></div>
-      <div class="figure">Average price per night<strong id="price"></strong></div>
-      <div class="figure">Cancelled bookings<strong id="cancelled"></strong></div>
+    <section class="box stack">
+      <h2>Summary</h2>
+      <ul class="findings" id="findings"></ul>
+    </section>
+    <div class="figures space">
+      <div class="figure money">Revenue, last 30 days<strong id="revenue"></strong><span id="revenue-change"></span></div>
+      <div class="figure">Occupancy, last 30 days<strong id="occupancy"></strong><span id="occupancy-change"></span></div>
+      <div class="figure">Price per night, last 30 days<strong id="price"></strong><span id="price-change"></span></div>
+      <div class="figure">Cancelled bookings, all months<strong id="cancelled"></strong><span id="cancelled-count"></span></div>
     </div>
 
-    <div class="charts">
+    <div class="charts two">
       <figure class="wide">
         <div class="chart-head">
           <h2>Revenue per day, in million ₫</h2>
@@ -29,7 +33,7 @@
         </div>
         <div class="chart-box"><canvas id="daily-chart" role="img" aria-label="Revenue per day with its 7-day average"></canvas></div>
         <p class="empty" hidden>No revenue yet.</p>
-        <figcaption class="muted small">Bars: one day. Yellow line: average of the last 7 days. New bookings appear here after the next database update.</figcaption>
+        <figcaption class="muted small"><span id="hotel-keys"></span> <span class="key average">Average of the last 7 days</span><br>New bookings appear here after the next database update.</figcaption>
       </figure>
       <figure>
         <div class="chart-head">
@@ -38,7 +42,16 @@
         </div>
         <div class="chart-box"><canvas id="monthly-chart" role="img" aria-label="Revenue per month"></canvas></div>
         <p class="empty" hidden>No revenue yet.</p>
-        <figcaption class="muted small">In million ₫. The first and the last month are not complete.</figcaption>
+        <figcaption class="muted small">In million ₫. Light bars: months that are not complete.</figcaption>
+      </figure>
+      <figure>
+        <div class="chart-head">
+          <h2>Bookings per month</h2>
+          <a href="/api/reports/cancellation?format=csv">CSV<span class="visually-hidden"> of cancelled bookings</span></a>
+        </div>
+        <div class="chart-box"><canvas id="booking-chart" role="img" aria-label="Successful, cancelled and expired bookings per month"></canvas></div>
+        <p class="empty" hidden>No bookings yet.</p>
+        <figcaption class="muted small"><span class="key success">Successful</span> <span class="key cancelled">Cancelled</span> <span class="key expired">Not paid in time</span></figcaption>
       </figure>
       <figure>
         <div class="chart-head">

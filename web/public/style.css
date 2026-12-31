@@ -29,6 +29,16 @@
   --amber-soft: #fdf5df;
   --red: #b92d1b;          /* errors, delete, last room */
   --red-soft: #fceeeb;
+  --hotel-1: #1f4e6b;   /* the dashboard: one theme from dark to light */
+  --hotel-2: #33809c;
+  --hotel-3: #63aeb0;
+  --hotel-4: #a5d2cd;
+  --hotel-5: #ecd39c;
+  --chart-month: #33809c;   /* revenue per month */
+  --chart-success: #63aeb0;
+  --chart-cancelled: #e07a55;   /* the only warm accent: something went wrong */
+  --chart-expired: #ecd39c;
+  --dashboard: #edf4f5;   /* behind the white boxes */
   --shadow: 0 2px 10px rgb(31 42 51 / .16);
   --shadow-dialog: 0 10px 40px rgb(31 42 51 / .3);
   --veil: rgb(31 42 51 / .45);
@@ -210,6 +220,22 @@ ins { color: var(--green); font-weight: 600; text-decoration: none; }
 .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .charts figure { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .charts .wide { grid-column: 1 / -1; }
+.charts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.findings { padding-left: 1.25rem; }
+.findings li + li { margin-top: .25rem; }
+.up { color: var(--green); font-weight: 600; }
+.down { color: var(--red); font-weight: 600; }
+.key { margin-right: .75rem; white-space: nowrap; }
+.key::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .375rem; border-radius: 3px; background: var(--key); }
+.key.average { --key: var(--ink); }
+.key.success { --key: var(--chart-success); }
+.key.cancelled { --key: var(--chart-cancelled); }
+.key.expired { --key: var(--chart-expired); }
+/* The dashboard has a light sea colour behind white boxes. The most important number stands out. */
+body:has(#dashboard) { --brand: var(--hotel-1); background: var(--dashboard); }
+#dashboard .box, #dashboard .figure, #dashboard figure { border-color: transparent; background: var(--white); }
+#dashboard .figure.money { background: var(--hotel-1); color: var(--white); }
+#dashboard .figure.money strong, #dashboard .figure.money .up, #dashboard .figure.money .down { color: var(--white); }
 .chart-head { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .chart-head h2 { font-size: 1.125rem; }
 .chart-box { position: relative; height: 15rem; }
