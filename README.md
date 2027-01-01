@@ -88,6 +88,8 @@ MySQL alone keeps the data correct. If Redis stops, the site is only without cac
 Needs Docker with about 4 GB of memory.
 
 ```bash
+git clone https://github.com/tcbaothy07/VinUni-Database-Project-Vinbnb.git
+cd VinUni-Database-Project-Vinbnb
 docker compose up -d --build --wait     # first start: a few minutes
 curl http://localhost:3000/health
 docker compose down                     # stop, keep the data (add -v to delete it)
@@ -102,6 +104,21 @@ docker compose down                     # stop, keep the data (add -v to delete 
 | Events | `docker compose logs -f worker` |
 
 MySQL loads `sql/01` to `sql/04` only when its volume is empty. After changing one of these files, run `docker compose down -v` and start again. Ports and passwords can be changed in `.env` (see `.env.example`).
+
+### Sample data
+
+The sample data is in `sql/02_seed.sql`. It loads automatically on the first start: 12 users, 6 hotels, 27 rooms, 12,285 room-nights and 256 bookings. All dates are relative to the day it is loaded.
+
+To delete everything and load it again:
+
+```bash
+docker compose down -v
+docker compose up -d --build --wait
+```
+
+The large dataset for the performance tests (about 700,000 rows) is loaded separately, see [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md).
+
+### Tests
 
 Run the tests on a fresh database, in this order:
 
@@ -329,6 +346,7 @@ Everyone contributes to the report, slides and demo, and presents their own part
 │   ├── 01_schema.sql      # tables, keys, constraints
 │   ├── 02_seed.sql        # sample data
 │   ├── 03_objects.sql     # procedures, triggers, views, events, functions
+│   ├── 03_reporting_queries.sql # revenue, occupancy and other report queries
 │   ├── 04_security.sql    # accounts, grants, encryption
 │   ├── 05_perf_seed.sql   # about 700,000 inventory rows, for measuring only
 │   ├── 05_perf.sql        # before/after measurements
