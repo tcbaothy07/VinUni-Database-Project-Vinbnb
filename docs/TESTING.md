@@ -14,7 +14,7 @@ cd web && npm install && npm test
 npm run test:race
 ```
 
-Expected: 20, 46, 55 and 43 passed, then `All concurrency tests passed.`
+Expected: 20, 46, 55 and 52 passed, then `All concurrency tests passed.`
 
 ## What is covered
 
