@@ -7,10 +7,13 @@
 --   Performance measurements for NFR3: each query before and after tuning, on
 --   about 700,000 inventory rows.
 --     1. Search for free rooms   no index -> 3-column index -> covering index
---     2. Booking pages           old view -> rewritten view
+--     2. Booking pages           old view -> rewritten view (number 8 in the result:
+--                                the same views when a query reads all bookings)
 --     3. Expired holds           no index -> index
 --     4. Audit log of one month  all partitions -> one partition
---     5. Cost of the indexes     disk space
+--     5. Whole search procedure  the same three index variants as number 1
+--     6. Daily revenue report    base tables -> summary table
+--     7. Cost of the indexes     disk space and time to make a booking
 --
 -- Usage: load the large dataset first (it replaces the database), then this file:
 --     docker compose stop web worker connect
@@ -21,7 +24,11 @@
 --
 -- How it measures: every query runs once to warm up the cache, then 7 times.
 --   The result table shows the median, so one slow run does not matter.
---   Everything this file creates is removed at the end.
+--   rows_read is the sum of the Handler_read counters of MySQL for one run. It
+--   does not depend on the speed of the computer.
+--   Everything this file creates is removed at the end, except about 1,600
+--   cancelled test bookings from number 7. Load the dataset again before a second
+--   run: these bookings also add audit rows, which makes number 4 slower.
 -- =============================================================================
 
 USE vinbnb;
@@ -31,8 +38,15 @@ SELECT COUNT(*) AS inventory_rows FROM room_availability;
 
 DROP TEMPORARY TABLE IF EXISTS perf_runs;
 CREATE TEMPORARY TABLE perf_runs (
-  test_no INT, query_name VARCHAR(40), variant VARCHAR(40), ms DECIMAL(12, 3)
+  test_no INT, query_name VARCHAR(40), variant VARCHAR(40), rows_read BIGINT, ms DECIMAL(12, 3)
 );
+
+-- Rows read by this connection so far
+DROP FUNCTION IF EXISTS fn_perf_rows_read;
+CREATE FUNCTION fn_perf_rows_read() RETURNS BIGINT READS SQL DATA
+  RETURN (SELECT SUM(VARIABLE_VALUE) FROM performance_schema.session_status
+          WHERE VARIABLE_NAME LIKE 'Handler_read%');
+
 
 DROP PROCEDURE IF EXISTS sp_perf_measure;
 DELIMITER $$
@@ -40,18 +54,28 @@ CREATE PROCEDURE sp_perf_measure(
   IN p_no INT, IN p_query VARCHAR(40), IN p_variant VARCHAR(40), IN p_sql TEXT
 )
 BEGIN
-  DECLARE v_run   INT DEFAULT 0;
-  DECLARE v_start DATETIME(6);
+  DECLARE v_run    INT DEFAULT 0;
+  DECLARE v_start  DATETIME(6);
+  DECLARE v_empty  BIGINT;
+  DECLARE v_before BIGINT;
+  DECLARE v_rows   BIGINT;
+
+  -- Reading the counters also counts as reading, so measure that first
+  SET v_before = fn_perf_rows_read();
+  SET v_empty  = fn_perf_rows_read() - v_before;
 
   SET @perf_sql = p_sql;
   PREPARE perf_stmt FROM @perf_sql;
+  SET v_before = fn_perf_rows_read();
   WHILE v_run <= 7 DO
     -- SYSDATE() gives the current time; NOW() would stay fixed inside a procedure
     SET v_start = SYSDATE(6);
     EXECUTE perf_stmt;
-    IF v_run > 0 THEN   -- run 0 is the warm-up
+    IF v_run = 0 THEN   -- run 0 is the warm-up, used to count the rows
+      SET v_rows = fn_perf_rows_read() - v_before - v_empty;
+    ELSE
       INSERT INTO perf_runs
-      VALUES (p_no, p_query, p_variant, TIMESTAMPDIFF(MICROSECOND, v_start, SYSDATE(6)) / 1000);
+      VALUES (p_no, p_query, p_variant, v_rows, TIMESTAMPDIFF(MICROSECOND, v_start, SYSDATE(6)) / 1000);
     END IF;
     SET v_run = v_run + 1;
   END WHILE;
@@ -101,7 +125,24 @@ SET @s = CONCAT('EXPLAIN ANALYZE ', @old_index); PREPARE q FROM @s; EXECUTE q\G
 SET @s = CONCAT('EXPLAIN ANALYZE ', @new_index); PREPARE q FROM @s; EXECUTE q\G
 DEALLOCATE PREPARE q;
 
+
+-- =============================================================================
+-- 5. WHOLE SEARCH PROCEDURE: what a guest really waits for
+--    Number 1 measures only the step that finds the free rooms. The procedure
+--    also reads ratings, joins the hotel and sorts, so it gains less.
+--    An INVISIBLE index still exists, but the optimizer cannot use it.
+-- =============================================================================
+SET @call = "CALL sp_search_available_stays('Da Nang', CURDATE() + INTERVAL 30 DAY,
+             CURDATE() + INTERVAL 33 DAY, 2, NULL, NULL, 'price_asc', 1, 0)";
+
+ALTER TABLE room_availability ALTER INDEX idx_room_avail_date_status INVISIBLE;
+CALL sp_perf_measure(5, 'Whole search procedure', '2. index on 3 columns', @call);
 DROP INDEX idx_perf_old_search ON room_availability;
+CALL sp_perf_measure(5, 'Whole search procedure', '1. no index', @call);
+ALTER TABLE room_availability ALTER INDEX idx_room_avail_date_status VISIBLE;
+CALL sp_perf_measure(5, 'Whole search procedure', '3. covering index', @call);
+-- LIKE '%Da Nang%' cannot use an index. Without it the time is about the same.
+CALL sp_perf_measure(5, 'Whole search procedure', '4. covering index, any city', REPLACE(@call, "'Da Nang'", 'NULL'));
 
 
 -- =============================================================================
@@ -172,6 +213,13 @@ CALL sp_perf_measure(2, 'Bookings of one guest', '1. old view', @s);
 SET @s = REPLACE(@list, '{VIEW}', 'v_booking_detail');
 CALL sp_perf_measure(2, 'Bookings of one guest', '2. new view', @s);
 
+-- The other side: a query that needs ALL bookings
+SET @all = "SELECT COUNT(*), MAX(CONCAT_WS('|', room_numbers, payment_status, total_paid)) INTO @a, @b FROM {VIEW}";
+SET @s = REPLACE(@all, '{VIEW}', 'v_perf_old_booking_detail');
+CALL sp_perf_measure(8, 'All bookings at once', '1. old view', @s);
+SET @s = REPLACE(@all, '{VIEW}', 'v_booking_detail');
+CALL sp_perf_measure(8, 'All bookings at once', '2. new view', @s);
+
 EXPLAIN ANALYZE SELECT * FROM v_perf_old_booking_detail WHERE guest_id = 1500 ORDER BY created_at DESC LIMIT 20\G
 EXPLAIN ANALYZE SELECT * FROM v_booking_detail          WHERE guest_id = 1500 ORDER BY created_at DESC LIMIT 20\G
 
@@ -212,7 +260,54 @@ WHERE changed_at >= '2026-12-01' AND changed_at < '2027-01-01'\G
 
 
 -- =============================================================================
--- 5. COST: indexes use space and make every INSERT and UPDATE slower
+-- 6. DAILY REVENUE REPORT: the last 90 days, one row per day
+--    Without daily_property_stats the report has to count every sold night and
+--    every room again. The summary table is filled by ev_refresh_daily_stats.
+-- =============================================================================
+CREATE OR REPLACE VIEW v_perf_report_base AS
+SELECT inv.stay_date AS stat_date, COALESCE(sold.revenue, 0) AS revenue,
+       COALESCE(sold.nights_sold, 0) AS nights_sold, inv.total_rooms
+FROM (
+  SELECT stay_date, COUNT(*) AS total_rooms
+  FROM room_availability
+  WHERE stay_date >= CURDATE() - INTERVAL 90 DAY AND stay_date < CURDATE()
+  GROUP BY stay_date
+) inv
+LEFT JOIN (
+  SELECT bn.stay_date, SUM(bn.price) AS revenue, COUNT(*) AS nights_sold
+  FROM booking_nights bn
+  JOIN bookings b ON b.id = bn.booking_id
+  WHERE b.status IN ('CONFIRMED', 'COMPLETED')
+    AND bn.stay_date >= CURDATE() - INTERVAL 90 DAY AND bn.stay_date < CURDATE()
+  GROUP BY bn.stay_date
+) sold ON sold.stay_date = inv.stay_date;
+
+CREATE OR REPLACE VIEW v_perf_report_summary AS
+SELECT stat_date, SUM(revenue) AS revenue, SUM(nights_sold) AS nights_sold, SUM(total_rooms) AS total_rooms
+FROM daily_property_stats
+WHERE stat_date >= CURDATE() - INTERVAL 90 DAY AND stat_date < CURDATE()
+GROUP BY stat_date;
+
+-- 90 days, 0 days different = both ways give the same report
+SELECT COUNT(*) AS days_compared,
+       SUM(b.revenue <> s.revenue OR b.nights_sold <> s.nights_sold OR b.total_rooms <> s.total_rooms) AS days_different
+FROM v_perf_report_base b JOIN v_perf_report_summary s ON s.stat_date = b.stat_date;
+
+SET @report = "SELECT COUNT(*), SUM(revenue), SUM(nights_sold), SUM(total_rooms) INTO @a, @b, @c, @d FROM {VIEW}";
+SET @s = REPLACE(@report, '{VIEW}', 'v_perf_report_base');
+CALL sp_perf_measure(6, 'Daily revenue, 90 days', '1. base tables', @s);
+SET @s = REPLACE(@report, '{VIEW}', 'v_perf_report_summary');
+CALL sp_perf_measure(6, 'Daily revenue, 90 days', '2. summary table', @s);
+
+EXPLAIN ANALYZE SELECT * FROM v_perf_report_base\G
+EXPLAIN ANALYZE SELECT * FROM v_perf_report_summary\G
+
+DROP VIEW v_perf_report_base;
+DROP VIEW v_perf_report_summary;
+
+
+-- =============================================================================
+-- 7. COST: indexes use space and make every INSERT and UPDATE slower
 -- =============================================================================
 ANALYZE TABLE room_availability, bookings;
 SELECT table_name, index_name, ROUND(stat_value * @@innodb_page_size / 1048576, 1) AS size_mb
@@ -221,15 +316,50 @@ WHERE database_name = 'vinbnb' AND stat_name = 'size'
   AND table_name IN ('room_availability', 'bookings')
 ORDER BY table_name, size_mb DESC;
 
+-- Makes p_count bookings of 3 nights and cancels each one, so the rooms are free
+-- again for the next run. A booking that finds no free room is skipped.
+DROP PROCEDURE IF EXISTS sp_perf_book;
+DELIMITER $$
+CREATE PROCEDURE sp_perf_book(IN p_count INT)
+BEGIN
+  DECLARE i INT DEFAULT 0;
+  DECLARE v_guest BIGINT UNSIGNED;
+  DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @perf_skipped = @perf_skipped + 1;
+
+  WHILE i < p_count DO
+    SET v_guest = 1001 + i;
+    SET @perf_id = NULL;
+    CALL sp_create_booking(v_guest, 1001 + (i * 7) % 500,
+                           CURDATE() + INTERVAL (10 + (i * 13) % 300) DAY,
+                           CURDATE() + INTERVAL (13 + (i * 13) % 300) DAY,
+                           1, NULL, @perf_id, @perf_code, @perf_total, @perf_replay);
+    IF @perf_id IS NOT NULL THEN
+      CALL sp_cancel_booking(@perf_id, v_guest, NULL);
+    END IF;
+    SET i = i + 1;
+  END WHILE;
+END$$
+DELIMITER ;
+
+SET @perf_skipped = 0;
+CALL sp_perf_measure(7, '100 bookings made and cancelled', '2. with covering index', 'CALL sp_perf_book(100)');
+DROP INDEX idx_room_avail_date_status ON room_availability;
+CALL sp_perf_measure(7, '100 bookings made and cancelled', '1. without this index', 'CALL sp_perf_book(100)');
+CREATE INDEX idx_room_avail_date_status
+  ON room_availability (stay_date, status, room_id, price, booking_id);
+SELECT @perf_skipped AS bookings_without_free_room;
+DROP PROCEDURE sp_perf_book;
+
 
 -- =============================================================================
--- RESULT: median of 7 runs. "times_faster" compares with the first variant.
+-- RESULT: median of 7 runs. "times_faster" compares with the first variant;
+-- below 1.0 means slower.
 -- =============================================================================
 WITH ranked AS (
   SELECT *, ROW_NUMBER() OVER (PARTITION BY test_no, variant ORDER BY ms) AS rn
   FROM perf_runs
 )
-SELECT test_no, query_name, variant, ms AS median_ms,
+SELECT test_no, query_name, variant, rows_read, ms AS median_ms,
        ROUND(FIRST_VALUE(ms) OVER (PARTITION BY test_no ORDER BY variant) / ms, 1) AS times_faster
 FROM ranked
 WHERE rn = 4
@@ -237,3 +367,4 @@ ORDER BY test_no, variant;
 
 DROP TEMPORARY TABLE perf_runs;
 DROP PROCEDURE sp_perf_measure;
+DROP FUNCTION fn_perf_rows_read;
