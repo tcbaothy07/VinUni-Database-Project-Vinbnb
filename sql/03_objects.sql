@@ -1086,6 +1086,8 @@ BEGIN
       SET MESSAGE_TEXT = 'DATE_RANGE_TOO_LARGE: Maximum refresh span is 730 days.';
   END IF;
 
+  -- Read without locks, so that the refresh never blocks a booking
+  SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
   START TRANSACTION;
 
   INSERT INTO daily_property_stats (
