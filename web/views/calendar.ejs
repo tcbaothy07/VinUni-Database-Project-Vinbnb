@@ -1,0 +1,38 @@
+<%- include("partials/header") %>
+<main class="wrap desk">
+  <div class="toolbar">
+    <h1>Calendar</h1>
+    <div class="actions" id="controls" hidden>
+      <select id="hotel" aria-label="Hotel" autocomplete="off"></select>
+      <button class="button secondary" type="button" id="earlier">Earlier</button>
+      <button class="button secondary" type="button" id="later">Later</button>
+    </div>
+  </div>
+  <p class="notice" id="message" role="status">Loading the calendar...</p>
+
+  <div class="space" id="calendar" hidden>
+    <p id="dates"></p>
+    <div class="table-wrap space" id="table">
+      <table class="calendar" aria-describedby="dates">
+        <thead><tr id="nights"></tr></thead>
+        <tbody id="rooms"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="empty" hidden></p>
+    <div class="legend">
+      <span class="status" data-status="OPEN">Free</span>
+      <span class="status" data-status="HELD">Waiting for payment</span>
+      <span class="status" data-status="BOOKED">Booked</span>
+      <span class="status" data-status="CLOSED">Closed</span>
+    </div>
+  </div>
+</main>
+
+<template id="night">
+  <th scope="col"><span data-text="weekday"></span><strong data-text="day"></strong></th>
+</template>
+<template id="cell">
+  <td><span data-text="word"></span></td>
+</template>
+<script type="module" src="/calendar.js"></script>
+<%- include("partials/footer") %>

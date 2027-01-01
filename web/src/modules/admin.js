@@ -12,14 +12,20 @@ router.use("/admin", requireUser, requireRole("ADMIN"));
 const role = Joi.string().valid("GUEST", "HOST", "ADMIN");
 const status = Joi.string().valid("ACTIVE", "BLOCKED", "DELETED");
 
-router.get("/admin/users", validate({ query: { role, status, ...paging } }), async (req, res) => {
-  const { role: byRole, status: byStatus, ...paged } = req.query;
+const contains = (text) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;   // % and _ are wildcards in LIKE
+const USER_SORT = { id: "id", name_asc: "full_name, id", newest: "created_at DESC, id DESC" };
+router.get("/admin/users", validate({ query: {
+  q: Joi.string().trim().max(100).allow(""), role, status,
+  sort: Joi.string().valid(...Object.keys(USER_SORT)).default("id"), ...paging,
+} }), async (req, res) => {
+  const { q, role: byRole, status: byStatus, sort, ...paged } = req.query;
   const where = [];
   const params = [];
+  if (q) { where.push("(full_name LIKE ? OR email LIKE ?)"); params.push(contains(q), contains(q)); }
   if (byRole) { where.push("role = ?"); params.push(byRole); }
   if (byStatus) { where.push("status = ?"); params.push(byStatus); }
   res.json(await page({
-    select: "id, full_name, email, role, status, created_at", from: "users", where, params, orderBy: "id", ...paged,
+    select: "id, full_name, email, role, status, created_at", from: "users", where, params, orderBy: USER_SORT[sort], ...paged,
   }));
 });
 

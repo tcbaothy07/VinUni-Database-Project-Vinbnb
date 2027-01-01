@@ -1,0 +1,85 @@
+<%- include("partials/header") %>
+<main class="wrap desk">
+  <div class="toolbar">
+    <h1>Hotels</h1>
+    <button class="button" type="button" id="add" hidden>Add hotel</button>
+  </div>
+  <p class="notice" id="message" role="status">Loading the hotels...</p>
+
+  <div class="space" id="hotels" hidden>
+    <form class="toolbar" id="filters" role="search" autocomplete="off">
+      <div class="fields">
+        <div class="field">
+          <label for="q">Name</label>
+          <input id="q" name="q" type="search" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="filter-city">City</label>
+          <select id="filter-city" name="city"><option value="">All</option></select>
+        </div>
+        <div class="field">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" name="status">
+            <option value="">All</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sort">Sort by</label>
+          <select id="sort" name="sort">
+            <option value="newest">Newest</option>
+            <option value="name_asc">Name</option>
+            <option value="city_asc">City</option>
+            <option value="price_asc">Lowest price</option>
+            <option value="rating_desc">Best rating</option>
+          </select>
+        </div>
+      </div>
+    </form>
+    <div class="table-wrap" id="table">
+      <table>
+        <thead>
+          <tr>
+            <th>Hotel</th><th>City</th><th class="num">Room types</th><th class="num">Rooms</th>
+            <th class="num">Lowest price</th><th>Rating</th><th>Status</th><th><span class="visually-hidden">Edit</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="empty" hidden></p>
+    <fieldset class="pages" id="pages" aria-label="Pages">
+      <button class="button secondary" type="button">Previous</button>
+      <span></span>
+      <button class="button secondary" type="button">Next</button>
+    </fieldset>
+  </div>
+</main>
+
+<template id="row">
+  <tr>
+    <td><strong data-text="name"></strong></td>
+    <td data-text="city"></td>
+    <td class="num" data-text="types"></td>
+    <td class="num" data-text="rooms"></td>
+    <td class="num" data-text="price"></td>
+    <td data-text="rating"></td>
+    <td><span class="status"></span></td>
+    <td><a>Edit</a></td>
+  </tr>
+</template>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form class="stack" id="add-form" method="post" autocomplete="off">
+    <h2 id="add-title">Add hotel</h2>
+    <%- include("partials/hotel-fields") %>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button">Add hotel</button>
+      <button class="button secondary" type="button" id="add-close">Close</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/manage.js"></script>
+<%- include("partials/footer") %>

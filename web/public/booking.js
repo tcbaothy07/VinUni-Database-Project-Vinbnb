@@ -28,15 +28,17 @@ function paymentText() {
   if (status === "PENDING_PAYMENT") return "";
   if (status === "EXPIRED") return TEXTS.HOLD_EXPIRED;
   if (status === "CANCELLED") return paid ? `${money(total)} was paid back to you.` : "You did not pay for this booking.";
-  return `You paid ${money(total)}.`;
+  const tooLate = status === "CONFIRMED" && booking.check_in <= today;
+  return `You paid ${money(total)}.${tooLate ? ` ${TEXTS.CANCELLATION_DEADLINE_PASSED}` : ""}`;
 }
 
 function showBooking(newBooking) {
   booking = newBooking;
   const status = booking.booking_status;
   const isPending = status === "PENDING_PAYMENT";
-  const canCancel = isPending || status === "CONFIRMED";
-  const isFree = canCancel && booking.check_in > today;
+  const isBeforeStay = booking.check_in > today;
+  // A paid booking cannot be cancelled from the check-in day. One that waits for payment always can.
+  const canCancel = isPending || (status === "CONFIRMED" && isBeforeStay);
 
   find("#title").textContent = TITLES[status];
   document.title = `${TITLES[status]} | Vinbnb`;
@@ -47,20 +49,19 @@ function showBooking(newBooking) {
   find("#check-in").textContent = longDate(booking.check_in);
   find("#check-out").textContent = longDate(booking.check_out);
   find("#stay").textContent = `${count(booking.night_count, "night")}, ${count(booking.guest_count, "guest")}`;
-  find("#price").textContent = money(booking.total_amount);
   find("#total").textContent = money(booking.total_amount);
   find("#code").textContent = `Booking code ${booking.booking_code}`;
 
   showStatus(find("#status"), status);
   showMessage(find("#side-text"), paymentText());
-  find("#side").classList.toggle("pay", isPending); // the amber box
+  find("#side").classList.toggle("pay", isPending); // the amber status
   find("#pay").textContent = `Pay ${money(booking.total_amount)}`;
   find("#last-free-day").textContent = dateText(addDays(booking.check_in, -1));
   for (const id of ["#hold", "#pay", "#no-money"]) find(id).hidden = !isPending;
   find("#cancel").hidden = !canCancel;
-  find("#free-until").hidden = !isFree;
-  find("#cancel-text").textContent = `${!booking.confirmed_at ? "You have not paid yet. "
-    : isFree ? "You get the full amount back. " : ""}Other guests can book the room again.`;
+  find("#free-until").hidden = !canCancel || !isBeforeStay;
+  find("#cancel-text").textContent = `${booking.confirmed_at ? "You get the full amount back."
+    : "You have not paid yet."} Other guests can book the room again.`;
 
   // "Book again" opens the hotel with the same dates, if they are not in the past
   const stay = new URLSearchParams({ checkIn: booking.check_in, checkOut: booking.check_out, guests: booking.guest_count });
@@ -118,7 +119,7 @@ async function send(path, body, successText) {
 }
 
 find("#pay").addEventListener("click", () => {
-  send("/payments", { amount: booking.total_amount }, "Your payment is received.");
+  send("/payments", { amount: booking.total_amount }, "We received your payment.");
 });
 find("#cancel").addEventListener("click", () => {
   dialog.returnValue = ""; // the Escape key keeps the booking
@@ -136,5 +137,4 @@ try {
 } catch (error) {
   // VALIDATION_ERROR: the address has no number, like /bookings/abc
   showMessage(message, error.code === "VALIDATION_ERROR" ? "Booking does not exist." : error.message, "error");
-  find("#list-link").hidden = false;
 }

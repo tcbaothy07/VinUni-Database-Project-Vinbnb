@@ -1,5 +1,5 @@
 <%- include("partials/header") %>
-<div class="search-strip"><div class="wrap"><%- include("partials/search-box") %></div></div>
+<div class="search-strip dark"><div class="wrap"><%- include("partials/search-box") %></div></div>
 <main class="wrap">
   <div class="results">
     <%# form="search-form": these fields belong to the search box, so one form sends everything %>
@@ -39,7 +39,7 @@
     <div>
       <h2><a data-text="name"></a></h2>
       <p class="muted small" data-text="address"></p>
-      <div class="room">
+      <div class="room-type">
         <p><strong data-text="room"></strong></p>
         <p class="small" data-text="capacity"></p>
         <p class="small good">Free cancellation</p>
@@ -51,6 +51,7 @@
       <div>
         <p class="muted small" data-text="stay"></p>
         <p class="price" data-text="price"></p>
+        <p class="muted small" data-text="night"></p>
         <a class="button">See rooms</a>
       </div>
     </div>

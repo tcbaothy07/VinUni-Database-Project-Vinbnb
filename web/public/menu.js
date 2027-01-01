@@ -9,11 +9,10 @@ const LINKS = {
 
 const menu = document.querySelector("#menu");
 
-function addLink(text, address, className = "") {
+function addLink(text, address) {
   const link = document.createElement("a");
   link.textContent = text;
   link.href = address;
-  link.className = className;
   // /manage/5 also belongs to "Hotels"
   if (location.pathname === address || location.pathname.startsWith(`${address}/`)) link.ariaCurrent = "page";
   menu.append(link);
@@ -52,6 +51,6 @@ if (user) {
   for (const [text, address] of LINKS[user.role]) addLink(text, address);
   addLogOut();
 } else {
-  addLink("Register", "/register", "button");
-  addLink("Log in", "/login", "button");
+  addLink("Register", "/register");
+  addLink("Log in", "/login");
 }

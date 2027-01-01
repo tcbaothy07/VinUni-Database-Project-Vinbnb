@@ -1,72 +1,84 @@
 <%- include("partials/header") %>
 <main class="wrap">
-  <div class="title-row">
+  <div class="hotel-title">
     <div>
       <h1 id="name">Hotel</h1>
       <p class="muted" id="address"></p>
     </div>
-    <div class="score" id="score" hidden><b></b><span><strong></strong><span class="muted"></span></span></div>
+    <div class="score" id="score" hidden><b></b><span><strong></strong><a class="muted" href="#guest-reviews"></a></span></div>
   </div>
   <p class="notice space" id="message" role="status">Loading the hotel...</p>
 
-  <div id="hotel" hidden>
-    <div class="photos"><img alt=""><img alt=""><img alt=""></div>
-    <p class="space" id="description"></p>
-    <h2 class="space">Facilities</h2>
-    <ul class="facilities space" id="facilities"></ul>
-
-    <h2 class="section" id="rooms">Available rooms</h2>
-    <form class="stay-form space" id="stay-form" method="get" action="#rooms" autocomplete="off">
-      <div class="field">
-        <label for="checkIn">Check-in</label>
-        <input id="checkIn" name="checkIn" type="date" required>
-      </div>
-      <div class="field">
-        <label for="checkOut">Check-out</label>
-        <input id="checkOut" name="checkOut" type="date" required>
-      </div>
-      <div class="field">
-        <label for="guests">Guests</label>
-        <input id="guests" name="guests" type="number" min="1" max="50" required>
-      </div>
-      <button class="button secondary">Change search</button>
-    </form>
-    <div class="table-wrap space" id="room-table" hidden>
-      <table>
-        <thead>
-          <tr>
-            <th>Room type</th>
-            <th>Sleeps</th>
-            <th class="num" id="price-title"></th>
-            <th>Good to know</th>
-            <th><span class="visually-hidden">Reserve</span></th>
-          </tr>
-        </thead>
-        <tbody id="room-rows"></tbody>
-      </table>
+  <div class="hotel-page" id="hotel" hidden>
+    <div>
+      <img class="main-photo" alt="">
+      <section class="section">
+        <h2>At the hotel</h2>
+        <p class="space" id="description"></p>
+        <div class="photos"><img alt=""><img alt=""></div>
+        <ul class="facilities" id="facilities" aria-label="Facilities"></ul>
+      </section>
+      <section class="section">
+        <h2 id="guest-reviews">Guest reviews</h2>
+        <div class="reviews">
+          <div>
+            <div class="score" id="review-score"><b></b><span><strong></strong><span class="muted"></span></span></div>
+            <div class="bars" id="bars"></div>
+            <p class="muted small space" id="review-note"></p>
+          </div>
+          <div id="reviews"></div>
+        </div>
+      </section>
     </div>
-    <%# Below the table: the rows must not move, or a double click could hit "Reserve" of another room %>
-    <p class="notice space" id="room-message" role="status">Searching for free rooms...</p>
 
-    <h2 class="section">Guest reviews</h2>
-    <p class="muted small" id="review-note"></p>
-    <div class="space" id="reviews"></div>
+    <%# id="rooms": "See rooms" and "Change search" open the page at this box %>
+    <section class="booking dark" id="rooms" aria-labelledby="booking-title">
+      <h2 id="booking-title">Book your stay</h2>
+      <form class="stay-form" id="stay-form" method="get" action="#rooms" autocomplete="off">
+        <div class="field">
+          <label for="checkIn">Check-in</label>
+          <input id="checkIn" name="checkIn" type="date" required>
+        </div>
+        <div class="field">
+          <label for="checkOut">Check-out</label>
+          <input id="checkOut" name="checkOut" type="date" required>
+        </div>
+        <div class="field">
+          <label for="guests">Guests</label>
+          <input id="guests" name="guests" type="number" min="1" max="50" required>
+        </div>
+        <button class="button secondary">Change search</button>
+      </form>
+      <fieldset class="rooms" id="room-rows" hidden><legend>Choose a room</legend></fieldset>
+      <p class="total between" id="total-row" hidden><span>Total for<br><span id="stay"></span></span><strong id="total" aria-live="polite"></strong></p>
+      <button class="button full" type="button" id="reserve" disabled>Reserve</button>
+      <p class="good" id="free-until" hidden></p>
+      <%# Below the rooms and the button: they must not move while somebody clicks twice %>
+      <p class="notice space" id="room-message" role="status">Searching for free rooms...</p>
+    </section>
   </div>
 </main>
 
-<template id="room-row">
-  <tr>
-    <td><strong data-text="name"></strong><br><span class="muted small" data-text="description"></span></td>
-    <td data-text="capacity"></td>
-    <td class="num"><strong data-text="price"></strong></td>
-    <td><span class="small good">Free cancellation<br></span><span class="small muted" data-text="rooms"></span></td>
-    <td><button class="button" type="button">Reserve</button></td>
-  </tr>
+<template id="facility">
+  <li><img alt=""><span data-text="name"></span></li>
+</template>
+<template id="room">
+  <label class="room">
+    <input type="radio" name="room">
+    <span>
+      <span class="between"><strong data-text="name"></strong><strong data-text="price"></strong></span>
+      <span class="small" data-text="description"></span><br>
+      <span class="small"><span data-text="capacity"></span>, <span class="reason" data-text="rooms"></span></span>
+    </span>
+  </label>
+</template>
+<template id="bar">
+  <div class="bar"><span data-text="stars"></span><i></i><span data-text="number"></span></div>
 </template>
 <template id="review">
   <div class="review">
-    <p><strong data-text="rating"></strong> <span class="muted small" data-text="date"></span></p>
     <p data-text="comment"></p>
+    <p class="muted small" data-text="from"></p>
   </div>
 </template>
 <script type="module" src="/hotel.js"></script>

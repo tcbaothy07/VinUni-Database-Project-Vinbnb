@@ -199,8 +199,8 @@ Full design document (requirements, ERD, 3NF proof, DDL, project plan): [`docs/e
 | Unique index `uq_payments_one_settled` on a `CASE` expression | A booking can fail payment many times but is paid only once |
 | Price snapshot in `booking_nights` | A price change never rewrites what past guests paid (a historical fact, so it doesn't break 3NF) |
 | `ON DELETE RESTRICT` on bookings and payments | Financial history can't be deleted by accident |
-| `audit_logs` written by triggers | Every change is logged, even one made outside the web app |
-| `daily_property_stats` refreshed nightly | Dashboards read a small pre-aggregated table instead of grouping all bookings |
+| `audit_logs` written by triggers | Every change of bookings, payments, room types and users is logged, even one made outside the web app |
+| `daily_property_stats` refreshed every 5 minutes | Dashboards read a small pre-aggregated table instead of grouping all bookings |
 | Only `audit_logs` is partitioned (by month, `RANGE COLUMNS (changed_at)`) | MySQL doesn't allow foreign keys on partitioned tables; `audit_logs` has none |
 | App account can only call procedures, no direct `UPDATE` on bookings or inventory | Even a buggy web app can't bypass the booking rules |
 | Phones encrypted with `AES_ENCRYPT`; passwords hashed with bcrypt | Leaked data doesn't expose phone numbers; password hashes are slow to crack |

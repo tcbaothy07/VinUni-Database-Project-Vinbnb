@@ -11,6 +11,15 @@ const formatDate = (value, options) => new Date(`${value}T00:00:00Z`)
 export const dateText = (value) => formatDate(value);
 export const longDate = (value) => formatDate(value, { weekday: "long" });
 export const shortDate = (value) => formatDate(value, { month: "short" });
+// "2027-01-15 09:30:00" becomes "Jan 15, 2027, 09:30:00". The API already sends Vietnam time.
+export const dateTime = (value) => `${shortDate(value.slice(0, 10))}, ${value.slice(11, 19)}`;
+
+// "Jan 15 to Jan 18, 2027". The first year is only there when the stay goes over New Year.
+export function stayDates({ check_in: checkIn, check_out: checkOut }) {
+  const sameYear = checkIn.slice(0, 4) === checkOut.slice(0, 4);
+  const start = sameYear ? shortDate(checkIn).split(",")[0] : shortDate(checkIn);
+  return `${start} to ${shortDate(checkOut)}`;
+}
 
 // A message for loading, an empty list or an error. Without a text it disappears.
 export function showMessage(element, text, kind = "info") {
@@ -34,15 +43,35 @@ export function showPhoto(image, propertyId, number = 1) {
   image.src = `/photos/${propertyId}-${number}.jpg`;
 }
 
-const STATUS_WORDS = {
+export const STATUS_WORDS = {
   PENDING_PAYMENT: "Waiting for payment", CONFIRMED: "Confirmed", COMPLETED: "Completed",
-  CANCELLED: "Cancelled", EXPIRED: "Expired",
+  CANCELLED: "Cancelled", EXPIRED: "Expired", ACTIVE: "Active", INACTIVE: "Inactive",
+  BLOCKED: "Blocked", DELETED: "Deleted",
+  PENDING: "Waiting for payment", SUCCEEDED: "Paid", REFUNDED: "Paid back", FAILED: "Failed", // of a payment
 };
+export const ROLE_WORDS = { GUEST: "Guest", HOST: "Host", ADMIN: "Admin" };
 
-// Fills <span class="status"> of a booking. The stylesheet gives the dot its colour.
+// Fills <span class="status"> of a booking, a hotel or an account. The stylesheet gives the dot its colour.
 export function showStatus(element, status) {
   element.dataset.status = status;
   element.textContent = STATUS_WORDS[status];
+}
+
+// Fills <fieldset class="pages">. meta comes from the API, open(number) reads another page.
+// With only one page there is nothing to open, so the buttons disappear.
+export function showPages(element, meta, open) {
+  const [previous, next] = element.querySelectorAll("button");
+  const go = async (number) => {
+    element.disabled = true; // a fieldset switches off all of its buttons
+    await open(number);
+    element.disabled = false;
+  };
+  element.querySelector("span").textContent = `Page ${meta.page} of ${meta.pages}`;
+  previous.disabled = meta.page <= 1;
+  next.disabled = meta.page >= meta.pages;
+  previous.onclick = () => go(meta.page - 1);
+  next.onclick = () => go(meta.page + 1);
+  element.hidden = meta.pages <= 1;
 }
 
 // Fills <div class="score"> of a hotel: the number, a word and the number of reviews

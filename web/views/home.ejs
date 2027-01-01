@@ -1,25 +1,28 @@
 <%- include("partials/header") %>
-<div class="hero">
-  <div class="wrap">
-    <h1>Find your next stay in Vietnam</h1>
-    <p>Small hotels and homestays, from Ha Noi to Ho Chi Minh City</p>
-    <%- include("partials/search-box") %>
-    <img class="hero-photo" src="/photos/home-1.jpg" alt="">
+<main>
+  <div class="search-area dark">
+    <div class="wrap">
+      <h1>Find your next stay in Vietnam</h1>
+      <p>Small hotels and homestays, from Ha Noi to Ho Chi Minh City</p>
+      <%- include("partials/search-box") %>
+      <h2>Best rated hotels</h2>
+    </div>
   </div>
-</div>
-<main class="wrap">
-  <h2>Popular hotels</h2>
-  <p class="notice space" id="message" role="status">Loading hotels...</p>
-  <div class="cards" id="cards"></div>
+  <div class="wrap">
+    <p class="notice" id="message" role="status">Loading hotels...</p>
+    <div class="cards" id="cards"></div>
+  </div>
 </main>
 
 <template id="hotel-card">
   <a class="card">
     <img alt="">
-    <h3 data-text="name"></h3>
-    <p class="muted" data-text="city"></p>
-    <div class="score"><b></b><span><strong></strong><span class="muted"></span></span></div>
-    <p>from <strong data-text="price"></strong> a night</p>
+    <div>
+      <h3 data-text="name"></h3>
+      <p data-text="city"></p>
+      <div class="score"><b></b><span><strong></strong><span class="muted"></span></span></div>
+      <p class="price"><span>from</span> <strong data-text="price"></strong> <span>a night</span></p>
+    </div>
   </a>
 </template>
 <script type="module" src="/home.js"></script>

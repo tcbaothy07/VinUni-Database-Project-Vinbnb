@@ -1,0 +1,97 @@
+<%- include("partials/header") %>
+<main class="wrap desk">
+  <h1>Users</h1>
+  <p class="notice space" id="message" role="status">Loading the users...</p>
+
+  <div class="space" id="users" hidden>
+    <form class="toolbar" id="filters" role="search" autocomplete="off">
+      <div class="fields">
+        <div class="field">
+          <label for="q">Name or e-mail</label>
+          <input id="q" name="q" type="search" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="filter-role">Role</label>
+          <select id="filter-role" name="role">
+            <option value="">All</option>
+            <option value="GUEST">Guest</option>
+            <option value="HOST">Host</option>
+            <option value="ADMIN">Admin</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" name="status">
+            <option value="">All</option>
+            <option value="ACTIVE">Active</option>
+            <option value="BLOCKED">Blocked</option>
+            <option value="DELETED">Deleted</option>
+          </select>
+        </div>
+      </div>
+    </form>
+    <div class="table-wrap" id="table">
+      <table>
+        <thead>
+          <tr>
+            <th>User</th><th>Role</th><th>Status</th><th>Member since</th>
+            <th><span class="visually-hidden">Change</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="empty" hidden>No user matches these filters.</p>
+    <fieldset class="pages" id="pages" aria-label="Pages">
+      <button class="button secondary" type="button">Previous</button>
+      <span></span>
+      <button class="button secondary" type="button">Next</button>
+    </fieldset>
+  </div>
+</main>
+
+<template id="row">
+  <tr>
+    <td><strong data-text="name"></strong><p class="muted small" data-text="email"></p></td>
+    <td data-text="role"></td>
+    <td><span class="status"></span></td>
+    <td data-text="since"></td>
+    <td><div class="actions">
+      <button class="button secondary" type="button">Change role</button>
+      <button class="button" type="button"></button>
+      <span class="muted">Your account</span>
+    </div></td>
+  </tr>
+</template>
+
+<dialog id="role-dialog" aria-labelledby="role-title">
+  <form class="stack" id="role-form" method="post" autocomplete="off">
+    <h2 id="role-title"></h2>
+    <p id="role-text"></p>
+    <div class="field">
+      <label for="role">New role</label>
+      <select id="role" name="role" required aria-describedby="role-error"></select>
+      <p class="field-error" id="role-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button">Change role</button>
+      <button class="button secondary close" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<%# One question for "Block" and "Unblock". The script writes the texts. %>
+<dialog id="status-dialog" aria-labelledby="status-title" aria-describedby="status-text">
+  <form class="stack" id="status-form" method="post">
+    <h2 id="status-title"></h2>
+    <p id="status-text"></p>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button" id="status-button"></button>
+      <button class="button secondary close" type="button" autofocus>Close</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/users.js"></script>
+<%- include("partials/footer") %>

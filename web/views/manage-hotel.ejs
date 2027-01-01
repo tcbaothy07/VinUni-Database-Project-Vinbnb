@@ -1,0 +1,189 @@
+<%- include("partials/header") %>
+<main class="wrap desk">
+  <h1 id="title">Edit hotel</h1>
+  <p class="space"><a href="/manage">Back to all hotels</a></p>
+  <p class="notice space" id="message" role="status">Loading the hotel...</p>
+
+  <div id="hotel" hidden>
+    <div class="split space">
+      <div>
+        <form class="box stack" id="hotel-form" method="post" autocomplete="off">
+          <h2>Hotel details</h2>
+          <%- include("partials/hotel-fields") %>
+          <p class="notice" role="status" hidden></p>
+          <div class="actions">
+            <button class="button">Save changes</button>
+            <button class="button danger push-right" type="button" id="delete-hotel">Delete hotel</button>
+          </div>
+        </form>
+      </div>
+      <section class="box stack">
+        <h2 id="amenity-title">Facilities</h2>
+        <p class="muted small">Changes are saved at once.</p>
+        <div class="stack" id="amenities" role="group" aria-labelledby="amenity-title"></div>
+        <p class="notice" id="amenity-message" role="status" hidden></p>
+      </section>
+    </div>
+
+    <section class="section">
+      <div class="toolbar">
+        <h2>Room types</h2>
+        <button class="button secondary" type="button" id="add-type">Add room type</button>
+      </div>
+      <p class="notice" id="type-message" role="status" hidden></p>
+      <div class="table-wrap space" id="type-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Room type</th><th class="num">Guests</th><th class="num">Base price per night</th>
+              <th class="num">Rooms</th><th><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="types"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="no-types">No room types yet.</p>
+    </section>
+
+    <section class="section">
+      <div class="toolbar">
+        <h2>Rooms</h2>
+        <button class="button secondary" type="button" id="add-room">Add room</button>
+      </div>
+      <p class="notice" id="room-message" role="status" hidden></p>
+      <div class="table-wrap space" id="room-table">
+        <table>
+          <thead><tr><th>Room number</th><th>Room type</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody id="rooms"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="no-rooms"></p>
+    </section>
+
+    <section class="section">
+      <h2>Bookings</h2>
+      <p class="notice space" id="booking-message" role="status" hidden></p>
+      <div class="table-wrap space" id="booking-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Guest and booking code</th><th>Room</th><th>Dates</th>
+              <th class="num">Guests</th><th class="num">Total</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="bookings"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="no-bookings">No bookings yet.</p>
+      <fieldset class="pages" id="pages" aria-label="Pages of bookings">
+        <button class="button secondary" type="button">Previous</button>
+        <span></span>
+        <button class="button secondary" type="button">Next</button>
+      </fieldset>
+    </section>
+  </div>
+</main>
+
+<template id="amenity-row">
+  <label class="check"><input type="checkbox"> <span data-text="name"></span></label>
+</template>
+<template id="type-row">
+  <tr>
+    <td><strong data-text="name"></strong><p class="muted small" data-text="description"></p></td>
+    <td class="num" data-text="capacity"></td>
+    <td class="num" data-text="price"></td>
+    <td class="num" data-text="rooms"></td>
+    <td><div class="actions">
+      <button class="button secondary" type="button">Edit</button>
+      <button class="button danger" type="button">Delete</button>
+    </div></td>
+  </tr>
+</template>
+<template id="room-row">
+  <tr>
+    <td><strong data-text="number"></strong></td>
+    <td data-text="type"></td>
+    <td><div class="actions">
+      <button class="button secondary" type="button">Change number</button>
+      <button class="button danger" type="button">Delete</button>
+    </div></td>
+  </tr>
+</template>
+<template id="booking-row">
+  <tr>
+    <td><span data-text="guest"></span><p class="muted small" data-text="code"></p></td>
+    <td><span data-text="type"></span><p class="muted small" data-text="room"></p></td>
+    <td data-text="dates"></td>
+    <td class="num" data-text="guests"></td>
+    <td class="num" data-text="total"></td>
+    <td><span class="status"></span></td>
+  </tr>
+</template>
+
+<dialog id="type-dialog" aria-labelledby="type-title">
+  <form class="stack" id="type-form" method="post" autocomplete="off">
+    <h2 id="type-title"></h2>
+    <div class="field">
+      <label for="type-name">Name</label>
+      <input id="type-name" name="name" maxlength="150" required aria-describedby="type-name-error">
+      <p class="field-error" id="type-name-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="capacity">Guests</label>
+      <input id="capacity" name="capacity" type="number" min="1" max="50" required aria-describedby="capacity-error">
+      <p class="field-error" id="capacity-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="basePrice">Base price per night, in ₫</label>
+      <input id="basePrice" name="basePrice" type="number" min="0" max="9999999999999" required aria-describedby="price-help basePrice-error">
+      <p class="muted small" id="price-help">A new price is only for rooms you add later. Rooms you already have keep their price.</p>
+      <p class="field-error" id="basePrice-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="type-description">Description (optional)</label>
+      <textarea id="type-description" name="description" rows="3" maxlength="5000" aria-describedby="type-description-error"></textarea>
+      <p class="field-error" id="type-description-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button" id="type-save"></button>
+      <button class="button secondary close" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="room-dialog" aria-labelledby="room-title">
+  <form class="stack" id="room-form" method="post" autocomplete="off">
+    <h2 id="room-title"></h2>
+    <div class="field">
+      <label for="roomTypeId">Room type</label>
+      <select id="roomTypeId" name="roomTypeId" required aria-describedby="roomTypeId-error"></select>
+      <p class="field-error" id="roomTypeId-error" hidden></p>
+    </div>
+    <div class="field">
+      <label for="roomNumber">Room number</label>
+      <input id="roomNumber" name="roomNumber" maxlength="30" required aria-describedby="roomNumber-error">
+      <p class="field-error" id="roomNumber-error" hidden></p>
+    </div>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button" id="room-save"></button>
+      <button class="button secondary close" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<%# One question for every delete. The script writes the texts. %>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-text">
+  <form class="stack" id="delete-form" method="post">
+    <h2 id="delete-title"></h2>
+    <p id="delete-text"></p>
+    <p class="notice" role="status" hidden></p>
+    <div class="actions">
+      <button class="button danger" id="delete-button"></button>
+      <button class="button secondary close" type="button" autofocus>Keep</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/manage-hotel.js"></script>
+<%- include("partials/footer") %>

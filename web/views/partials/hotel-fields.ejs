@@ -1,0 +1,30 @@
+<%# The fields of a hotel: in the "Add hotel" dialog and on the edit page %>
+<div class="field">
+  <label for="name">Name</label>
+  <input id="name" name="name" maxlength="200" required aria-describedby="name-error">
+  <p class="field-error" id="name-error" hidden></p>
+</div>
+<div class="field">
+  <label for="city">City</label>
+  <input id="city" name="city" maxlength="100" required aria-describedby="city-error">
+  <p class="field-error" id="city-error" hidden></p>
+</div>
+<div class="field">
+  <label for="address">Address</label>
+  <input id="address" name="address" maxlength="255" required aria-describedby="address-error">
+  <p class="field-error" id="address-error" hidden></p>
+</div>
+<div class="field">
+  <label for="status">Status</label>
+  <select id="status" name="status" aria-describedby="status-help status-error">
+    <option value="ACTIVE">Active</option>
+    <option value="INACTIVE">Inactive</option>
+  </select>
+  <p class="muted small" id="status-help">Guests can only find active hotels.</p>
+  <p class="field-error" id="status-error" hidden></p>
+</div>
+<div class="field">
+  <label for="description">Description (optional)</label>
+  <textarea id="description" name="description" rows="3" maxlength="5000" aria-describedby="description-error"></textarea>
+  <p class="field-error" id="description-error" hidden></p>
+</div>
