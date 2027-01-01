@@ -11,10 +11,11 @@ for f in 06_tests_part2 06_tests_schema; do
 done
 bash sql/06_tests_security.sh
 cd web && npm install && npm test
+npm run test:browser   # needs Chrome or Edge
 npm run test:race
 ```
 
-Expected: 20, 46, 55 and 52 passed, then `All concurrency tests passed.`
+Expected: 20, 46, 55, 52 and 10 passed, then `All concurrency tests passed.`
 
 ## What is covered
 
@@ -32,7 +33,7 @@ Expected: 20, 46, 55 and 52 passed, then `All concurrency tests passed.`
 | NFR3 performance | `sql/05_perf_seed.sql` and `sql/05_perf.sql` are ready | run on 700k dataset and record timings |
 | NFR4 constraints and foreign keys | `sql/06_tests_schema.sql` | done |
 | NFR5 fresh clone starts | `docker compose up` from an empty volume | **repeat on another computer** (everyone) |
-| NFR6 browser flows | | **missing** (Quynh Trang) |
+| NFR6 browser flows | `web/tests/browser.js` E1 to E10; `web/tests/pages.test.js` W1 to W9 | done |
 
 ## Failure tests to repeat for the report
 
@@ -51,18 +52,22 @@ docker compose start worker && docker compose logs -f worker
 
 If the reset says that the group is still active, wait a minute and try again.
 
-## Browser tests to write
+## Browser tests
 
-1. Guest: search, book, pay, see `CONFIRMED`, cancel, see `CANCELLED`.
-2. Guest: click "Book" twice quickly; "My bookings" shows one booking.
-3. Two guests book the last room; one sees a clear message.
-4. Guest: review a completed stay; a second review is refused.
-5. Host: add property, room type and room; find it in the search; change a price; close a date; delete.
-6. Host: open another host's property by its address; access is refused.
-7. Admin: change a role; the audit log shows who did it.
-8. Dashboard: a number on the page equals the same number in the CSV and in the view.
+`npm run test:browser` opens the website in Chrome (or Edge) and clicks like a person. To watch it, run `SHOW=1 npm run test:browser` in Git Bash, or `$env:SHOW=1; npm.cmd run test:browser` in PowerShell. Every run uses new names and cancels its bookings. E5 writes one review in each run.
 
-Playwright can automate these. A table with steps, expected result, actual result and a screenshot is also accepted evidence.
+| Test | What a person does | What is checked |
+|---|---|---|
+| E1 | Register, log out, wrong password, log in | The menu changes, the wrong password is refused |
+| E2 | Search, reserve, pay | The countdown runs, the booking is confirmed |
+| E3 | Double click on "Reserve" | "My bookings" has one more booking, not two |
+| E4 | Pay and cancel | The money is paid back, the booking is in the list "Cancelled" |
+| E5 | Review a finished stay | The review is sent, the button is gone |
+| E6 | Admin adds, changes and deletes a room type | A guest sees it with the new price, and later no more |
+| E7 | Guest opens four admin pages, host opens the hotel of another host | No access |
+| E8 | Admin makes a guest a host | The menu of this user changes at once, the audit log shows it |
+| E9 | Admin downloads the CSV file of the cancelled bookings | Same numbers as on the dashboard |
+| E10 | Two guests reserve the same last room | One booking, the other guest reads a clear message |
 
 ## Rules
 
