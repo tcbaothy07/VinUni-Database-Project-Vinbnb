@@ -41,17 +41,15 @@
   --red: #b0301c;          /* errors, delete, last room */
   --red-soft: #fbebe7;
   --closed: #b9bab2;       /* closed nights in the calendar */
-  --hotel-1: #193e2a;      /* the dashboard: one colour for each hotel */
-  --hotel-2: #2e5d50;
-  --hotel-3: #467d77;
-  --hotel-4: #679e9c;
-  --hotel-5: #91bebf;
-  --chart-month: #2e5d50;  /* six digits: dashboard.js adds two more for a light bar */
-  --chart-success: #2e5d50;
-  --chart-cancelled: #d9895c;
-  --chart-expired: #cdd0c9;
-  --chart-line: #cf6a2c;   /* the average line: easy to see on the dark greens */
-  --chart-line: #cf6a2c;   /* the average line: easy to see on the dark greens */
+  --hotel-1: #0b6638;      /* the dashboard: one colour for each hotel */
+  --hotel-2: #f0a35b;
+  --hotel-3: #3a93cf;
+  --hotel-4: #9a4a90;
+  --hotel-5: #c6632b;
+  --chart-month: #0b6638;  /* six digits: dashboard.js adds two more for a light bar */
+  --chart-success: #0b6638;
+  --chart-cancelled: #c6632b;
+  --chart-expired: #f0a35b;
   --shadow: 0 10px 40px rgb(20 38 28 / .3); /* only for dialogs */
   --veil: rgb(20 38 28 / .55);
   --round: 24px;           /* large tiles */
@@ -94,9 +92,6 @@ main.wrap { padding-block: 2.5rem 5rem; }
 /* Menu and footer ------------------------------------------------------------ */
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 4.5rem; }
 .wordmark { font: 700 1.625rem/1 var(--font-title); letter-spacing: -.025em; text-decoration: none; }
-.wordmark img { width: auto; height: 2.75rem; }
-.wordmark img { width: auto; height: 2.75rem; }
-.wordmark img { width: auto; height: 2.75rem; }
 .site-nav { display: flex; gap: .5rem; margin-right: -1rem; } /* the last word ends in line with the page */
 .site-nav a, .site-nav button { padding: .5rem 1rem; border: 0; border-radius: var(--round-small); background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .site-nav a:hover, .site-nav button:hover, .site-nav a[aria-current="page"] { background: var(--brand-2); }
@@ -351,7 +346,8 @@ figcaption { margin-top: .75rem; }
 .findings li + li { margin-top: .25rem; }
 .key { margin-right: 1rem; white-space: nowrap; }
 .key::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .5rem; border-radius: 4px; background: var(--key); }
-.key.average::before { height: 2px; border-radius: 0; background: var(--chart-line); vertical-align: middle; } /* a line, as in the chart */
+.key.average::before { height: 2px; border-radius: 0; background: var(--ink); vertical-align: middle; } /* a line, as in the chart */
 .key.success { --key: var(--chart-success); }
 .key.cancelled { --key: var(--chart-cancelled); }
 .key.expired { --key: var(--chart-expired); }
+.wordmark img { width: auto; height: 2.75rem; }

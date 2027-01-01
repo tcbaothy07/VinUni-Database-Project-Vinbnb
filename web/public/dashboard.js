@@ -47,7 +47,7 @@ const barValues = {
 };
 
 // colors = one colour, or a list with one colour for each bar
-const bars = (label, data, colors) => ({ label, data, backgroundColor: colors, borderRadius: 3, borderSkipped: "start", borderColor: "#fff", borderWidth: 1, maxBarThickness: 44, order: 1 });
+const bars = (label, data, colors) => ({ label, data, backgroundColor: colors, borderRadius: 3, borderSkipped: "start", maxBarThickness: 44, order: 1 });
 
 // The hotels with bookings get the colours --hotel-1 to --hotel-5 in the order of their number. All others are grey.
 function giveColors(occupancy) {
@@ -101,7 +101,7 @@ function showDailyChart() {
     return bars(rows[0].property_name, days.map((day) => revenueOf.get(day.stat_date) ?? 0), hotelColor(rows[0]));
   });
   const average = { type: "line", stack: "average", label: "7-day average", data: days.map((day) => day.moving_avg_7d_revenue),
-    borderColor: color("--chart-line"), backgroundColor: color("--chart-line"), borderWidth: 2.5, pointRadius: 0, order: 0 };
+    borderColor: color("--ink"), backgroundColor: color("--ink"), borderWidth: 2, pointRadius: 0, order: 0 };
   showChart("#daily-chart", days.map((day) => shortDate(day.stat_date).split(",")[0]), [...datasets, average], MONEY, { stacked: true });
   find("#hotel-keys").replaceChildren(...datasets.map((dataset) => makeKey(dataset.label, dataset.backgroundColor)));
 }
