@@ -279,7 +279,7 @@ The lock on the `room_types` row makes B wait. When B continues, it reads the ni
 | Authentication | bcrypt, JWT in an HttpOnly cookie, role-based access |
 | Event pipeline | Debezium (MySQL connector), Apache Kafka |
 | Testing | SQL test scripts, Vitest, browser tests with Playwright, concurrency test |
-| Performance | `EXPLAIN ANALYZE`, seed-data generator, k6 or Node load script |
+| Performance | `EXPLAIN ANALYZE`, seed-data generator, before/after SQL script |
 | DevOps | Docker Compose, GitHub |
  
 **Scope:** the MySQL database, Node.js backend, web UI, Redis and CDC pipeline are all part of the core system.
@@ -317,12 +317,10 @@ Everyone contributes to the report, slides and demo, and presents their own part
 
 | Guide | For | Content |
 |---|---|---|
-| [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md) | Bao Thy | Slow queries found so far, how to measure, privilege matrix, open security points |
+| [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md) | Bao Thy | Results before and after tuning, how to measure again, privilege matrix, known risks |
 | [`docs/UI.md`](docs/UI.md) | Quynh Trang | How the pages were planned, starter code, rules that save time |
 | [`docs/TESTING.md`](docs/TESTING.md) | everyone | How to run all tests and what each of them checks |
 | [`web/README.md`](web/README.md) | everyone | API reference |
-
-Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` has been merged into `main`).
 
 ## Repository structure
  
@@ -344,7 +342,7 @@ Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` 
 ├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
 ├── docs/diagrams/         # README diagrams (HTML source + PNG)
 ├── docs/screenshots/      # pictures of the website
-├── docs/                  # guides below, report, slides
+├── docs/                  # guides listed above
 └── docker-compose.yml
 ```
  

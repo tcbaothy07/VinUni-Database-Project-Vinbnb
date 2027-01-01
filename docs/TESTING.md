@@ -27,15 +27,15 @@ Expected: 20, 46, 55, 52 and 10 passed, then `All concurrency tests passed.`
 | FR5 reviews | T8 | done |
 | FR6 reports and CSV | `api.test.js` "reports"; T14 | done |
 | FR7 audit | T13; `api.test.js` role change | done |
-| FR8, NFR7 events processed once | Checked by hand, see below | write down again with screenshots |
+| FR8, NFR7 events processed once | Checked by hand on December 31, 2026, see below; results in section 9.3 of the final report | done |
 | NFR1 last room | `booking.test.js` "50 guests"; `web/tests/race.js` (80 rounds, repeated requests, late payments) | done |
 | NFR2 grants, roles, encryption, injection | `sql/06_tests_security.sh` (55 passed) | done |
-| NFR3 performance | `sql/05_perf_seed.sql` and `sql/05_perf.sql` are ready | run on 700k dataset and record timings |
+| NFR3 performance | `sql/05_perf_seed.sql` and `sql/05_perf.sql`; results in [`PERFORMANCE_SECURITY.md`](PERFORMANCE_SECURITY.md) | done |
 | NFR4 constraints and foreign keys | `sql/06_tests_schema.sql` | done |
-| NFR5 fresh clone starts | `docker compose up` from an empty volume | **repeat on another computer** (everyone) |
+| NFR5 fresh clone starts | `docker compose up` from an empty volume | done |
 | NFR6 browser flows | `web/tests/browser.js` E1 to E10; `web/tests/pages.test.js` W1 to W9 | done |
 
-## Failure tests to repeat for the report
+## Failure tests
 
 | Action | Command | Expected |
 |---|---|---|
@@ -74,4 +74,3 @@ If the reset says that the group is still active, wait a minute and try again.
 - A test that fails is reported with its output, not deleted.
 - After changing SQL, run everything again from an empty volume.
 - Do not run `npm test` during a demo: it creates accounts and bookings.
-- The final report should also say what changed because of the peer feedback (Activity 5).
