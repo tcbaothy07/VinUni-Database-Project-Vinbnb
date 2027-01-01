@@ -168,7 +168,7 @@ Seven columns or tables store derived or duplicated values for performance, hist
 | `payments.amount` | Records the exact amount charged in that payment attempt | `sp_confirm_payment` requires equality with `bookings.total_amount` |
 | `room_availability.status` | Search, covering index, and row locking need status inline | `chk_room_avail_booking_status` and single-transaction updates |
 | `bookings.room_type_id` | Records the category requested and paid for by the guest | `sp_create_booking` assigns only rooms matching that type |
-| `daily_property_stats` | Dashboards read compact daily totals instead of full joins | Recomputed nightly by `ev_refresh_daily_stats`, so it can be up to one day behind |
+| `daily_property_stats` | Dashboards read compact daily totals instead of full joins | Recomputed every 5 minutes by `ev_refresh_daily_stats`, so it can be a few minutes behind |
 
 # Physical Design, Concurrency, and Indexing
 
@@ -257,7 +257,7 @@ All business mutations are encapsulated in 26 stored procedures (21 in `sql/03_o
 | Account & security | 5 SPs | `sp_register_user`, `sp_get_login_user`, `sp_set_user_phone`, `sp_get_user_phone`, `sp_admin_update_user` |
 | Functions | 2 FNs | `fn_occupancy_rate`, `fn_is_stay_available` |
 | Triggers | 15 TRGs | State-machine validation on `bookings`; review eligibility on `reviews`; audit-log triggers on `bookings`, `payments`, `room_types`, `users`; outbox triggers on `bookings` and `payments` |
-| Scheduled events | 4 EVs | `ev_expire_holds` (1 min), `ev_extend_availability` (daily), `ev_complete_stays` (daily), `ev_refresh_daily_stats` (daily) |
+| Scheduled events | 4 EVs | `ev_expire_holds` (1 min), `ev_extend_availability` (daily), `ev_complete_stays` (daily), `ev_refresh_daily_stats` (5 min) |
 
 ## Indexes, partitioning, and views
 

@@ -520,7 +520,7 @@ Seven columns or tables store derived or duplicated values for performance, hist
 
 \begingroup
 \small
-\begin{xltabular}{\linewidth}{@{}>{\hsize=0.659\hsize\raggedright\arraybackslash}X>{\hsize=1.071\hsize\raggedright\arraybackslash}X>{\hsize=1.270\hsize\raggedright\arraybackslash}X@{}}
+\begin{xltabular}{\linewidth}{@{}>{\hsize=0.644\hsize\raggedright\arraybackslash}X>{\hsize=1.047\hsize\raggedright\arraybackslash}X>{\hsize=1.309\hsize\raggedright\arraybackslash}X@{}}
 \caption{Controlled redundancy kept on purpose.}\\
 \toprule
 \textbf{Redundant data} & \textbf{Reason kept} & \textbf{Consistency guard} \\
@@ -541,7 +541,7 @@ Seven columns or tables store derived or duplicated values for performance, hist
 \code{payments.\allowbreak{}amount} & Records the exact amount charged in that payment attempt & \code{sp\_\allowbreak{}confirm\_\allowbreak{}payment} requires equality with \code{bookings.\allowbreak{}total\_\allowbreak{}amount} \\
 \code{room\_\allowbreak{}availability.\allowbreak{}status} & Search, covering index, and row locking need status inline & \code{chk\_\allowbreak{}room\_\allowbreak{}avail\_\allowbreak{}booking\_\allowbreak{}status} and single-transaction updates \\
 \code{bookings.\allowbreak{}room\_\allowbreak{}type\_\allowbreak{}id} & Records the category requested and paid for by the guest & \code{sp\_\allowbreak{}create\_\allowbreak{}booking} assigns only rooms matching that type \\
-\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Dashboards read compact daily totals instead of full joins & Recomputed nightly by \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats}, so it can be up to one day behind \\
+\code{daily\_\allowbreak{}property\_\allowbreak{}stats} & Dashboards read compact daily totals instead of full joins & Recomputed every 5 minutes by \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats}, so it can be a few minutes behind \\
 \end{xltabular}
 \endgroup
 
@@ -685,7 +685,7 @@ Catalog management & 9 SPs & \code{sp\_\allowbreak{}upsert\_\allowbreak{}propert
 Account \& security & 5 SPs & \code{sp\_\allowbreak{}register\_\allowbreak{}user}, \code{sp\_\allowbreak{}get\_\allowbreak{}login\_\allowbreak{}user}, \code{sp\_\allowbreak{}set\_\allowbreak{}user\_\allowbreak{}phone}, \code{sp\_\allowbreak{}get\_\allowbreak{}user\_\allowbreak{}phone}, \code{sp\_\allowbreak{}admin\_\allowbreak{}update\_\allowbreak{}user} \\
 Functions & 2 FNs & \code{fn\_\allowbreak{}occupancy\_\allowbreak{}rate}, \code{fn\_\allowbreak{}is\_\allowbreak{}stay\_\allowbreak{}available} \\
 Triggers & 15 TRGs & State-machine validation on \code{bookings}; review eligibility on \code{reviews}; audit-log triggers on \code{bookings}, \code{payments}, \code{room\_\allowbreak{}types}, \code{users}; outbox triggers on \code{bookings} and \code{payments} \\
-Scheduled events & 4 EVs & \code{ev\_\allowbreak{}expire\_\allowbreak{}holds} (1 min), \code{ev\_\allowbreak{}extend\_\allowbreak{}availability} (daily), \code{ev\_\allowbreak{}complete\_\allowbreak{}stays} (daily), \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} (daily) \\
+Scheduled events & 4 EVs & \code{ev\_\allowbreak{}expire\_\allowbreak{}holds} (1 min), \code{ev\_\allowbreak{}extend\_\allowbreak{}availability} (daily), \code{ev\_\allowbreak{}complete\_\allowbreak{}stays} (daily), \code{ev\_\allowbreak{}refresh\_\allowbreak{}daily\_\allowbreak{}stats} (5 min) \\
 \end{xltabular}
 \endgroup
 
