@@ -318,7 +318,6 @@ Everyone contributes to the report, slides and demo, and presents their own part
 | Guide | For | Content |
 |---|---|---|
 | [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md) | Bao Thy | Results before and after tuning, how to measure again, privilege matrix, known risks |
-| [`docs/UI.md`](docs/UI.md) | Quynh Trang | How the pages were planned, starter code, rules that save time |
 | [`docs/TESTING.md`](docs/TESTING.md) | everyone | How to run all tests and what each of them checks |
 | [`web/README.md`](web/README.md) | everyone | API reference |
 

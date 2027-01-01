@@ -1,7 +1,5 @@
 # Vinbnb web application
 
-Building pages? Start with [`docs/UI.md`](../docs/UI.md).
-
 Node.js 22 and Express 5. `src/server.js` is the API, `src/worker.js` reads events from Kafka.
 Start both with `docker compose up -d --build --wait` in the main folder.
 
