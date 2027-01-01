@@ -1,5 +1,5 @@
 <%- include("partials/header") %>
-<main class="wrap">
+<main class="wrap desk">
   <div class="toolbar">
     <h1>Dashboard</h1>
     <span class="muted small" id="updated"></span>
@@ -12,13 +12,13 @@
       <ul class="findings" id="findings"></ul>
     </section>
     <div class="figures space">
-      <div class="figure money">Revenue, last 30 days<strong id="revenue"></strong><span id="revenue-change"></span></div>
+      <div class="figure dark">Revenue, last 30 days<strong id="revenue"></strong><span id="revenue-change"></span></div>
       <div class="figure">Occupancy, last 30 days<strong id="occupancy"></strong><span id="occupancy-change"></span></div>
       <div class="figure">Price per night, last 30 days<strong id="price"></strong><span id="price-change"></span></div>
       <div class="figure">Cancelled bookings, all months<strong id="cancelled"></strong><span id="cancelled-count"></span></div>
     </div>
 
-    <div class="charts two">
+    <div class="charts">
       <figure class="wide">
         <div class="chart-head">
           <h2>Revenue per day, in million ₫</h2>

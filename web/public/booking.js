@@ -49,13 +49,12 @@ function showBooking(newBooking) {
   find("#check-in").textContent = longDate(booking.check_in);
   find("#check-out").textContent = longDate(booking.check_out);
   find("#stay").textContent = `${count(booking.night_count, "night")}, ${count(booking.guest_count, "guest")}`;
-  find("#price").textContent = money(booking.total_amount);
   find("#total").textContent = money(booking.total_amount);
   find("#code").textContent = `Booking code ${booking.booking_code}`;
 
   showStatus(find("#status"), status);
   showMessage(find("#side-text"), paymentText());
-  find("#side").classList.toggle("pay", isPending); // the amber box
+  find("#side").classList.toggle("pay", isPending); // the amber status
   find("#pay").textContent = `Pay ${money(booking.total_amount)}`;
   find("#last-free-day").textContent = dateText(addDays(booking.check_in, -1));
   for (const id of ["#hold", "#pay", "#no-money"]) find(id).hidden = !isPending;

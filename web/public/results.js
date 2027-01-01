@@ -1,7 +1,7 @@
 // Search results: one card for each hotel, with its cheapest free room type
 import { api } from "/api.js";
 import { copyTemplate, count, money, showMessage, showPhoto, showScore } from "/show.js";
-import { checkStay, fillCities, fillStay, setBusy } from "/stay-form.js";
+import { checkStay, fillCities, fillStay, setBusy, today } from "/stay-form.js";
 
 const form = document.querySelector("#search-form");
 const message = document.querySelector("#message");
@@ -35,6 +35,7 @@ function showHotel(row) {
   card.querySelector("h2 a").href = address;
   card.querySelector(".button").href = `${address}#rooms`; // "See rooms" opens the hotel page at its rooms
   card.querySelector("[data-text='night']").hidden = row.night_count === 1; // the same as the total
+  card.querySelector(".good").hidden = checkIn.value <= today; // a paid stay that starts today cannot be cancelled
   card.querySelector(".last-room").hidden = row.available_rooms !== 1;
   showPhoto(card.querySelector("img"), row.property_id);
   showScore(card.querySelector(".score"), row);

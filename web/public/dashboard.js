@@ -34,7 +34,7 @@ const barValues = {
   afterDatasetsDraw(chart, _args, { unit, horizontal }) {
     const { ctx } = chart;
     ctx.save();
-    ctx.font = "600 13px Archivo";
+    ctx.font = "600 13px Manrope";
     ctx.fillStyle = color("--ink");
     ctx.textAlign = horizontal ? "left" : "center";
     ctx.textBaseline = horizontal ? "middle" : "bottom";
@@ -237,9 +237,9 @@ for (const button of periods) {
   });
 }
 
-Chart.defaults.font.family = "Archivo";
+Chart.defaults.font.family = "Manrope";
 Chart.defaults.color = color("--ink");
-await document.fonts.load("600 1rem Archivo").catch(() => {}); // a canvas does not wait for the font
+await document.fonts.load("600 1rem Manrope").catch(() => {}); // a canvas does not wait for the font
 
 const timer = setInterval(update, 60_000);
 update();
