@@ -17,7 +17,7 @@ Transactional room inventory · In-database business rules · Change data captur
  
 COMP3030 Databases and Database Systems · Final Group Project · Fall 2026
  
-[Overview](#project-overview) · [Requirements](#requirements) · [Architecture](#system-architecture) · [Database](#database-design) · [Tech stack](#tech-stack) · [Team](#team-members-and-roles) · [Timeline](#project-timeline)
+[Overview](#project-overview) · [Requirements](#requirements) · [Architecture](#system-architecture) · [Website](#website) · [Database](#database-design) · [Tech stack](#tech-stack) · [Team](#team-members-and-roles) · [Timeline](#project-timeline)
  
 </div>
  
@@ -47,7 +47,7 @@ The core question: **how can many guests compete for the last room without it be
 |---|---|---|
 | Guest | Web portal & API | Searches, books, pays (simulated), cancels and reviews completed stays |
 | Admin | Web portal & API | Manages properties, rooms, prices, amenities, users and roles; views the audit log and system-wide reports |
-| Host | Database role & API | Owns properties in the schema (`HOST` role); ownership is enforced in every management procedure |
+| Host | Web portal & API | Manages only their own hotels, rooms and prices, and sees their calendar and bookings; ownership is enforced in every management procedure |
 | Staff / Analyst | MySQL accounts only (no web portal) | Least-privilege database accounts: `vinbnb_staff` manages catalog via procedures; `vinbnb_analyst` reads reporting views only |
  
 ### Functional requirements
@@ -72,7 +72,7 @@ The core question: **how can many guests compete for the last room without it be
 | NFR3 | **Performance** | `EXPLAIN ANALYZE` and timings before/after tuning on about 700k inventory rows |
 | NFR4 | **Integrity** | Test script for every constraint, foreign key and trigger |
 | NFR5 | **Reproducibility** | Fresh clone, `docker compose up` and numbered SQL scripts |
-| NFR6 | **Usability** | Guest and admin web flows work in a web browser (with host ownership enforced at the API/DB layer) |
+| NFR6 | **Usability** | Guest, host and admin flows work in a web browser; checked with end-to-end tests |
 | NFR7 | **Event reliability** | Rollback leaves no event; replayed events are processed once |
  
 ---
@@ -95,6 +95,7 @@ docker compose down                     # stop, keep the data (add -v to delete 
 
 | What | Where |
 |---|---|
+| Website | `http://localhost:3000` |
 | API | `http://localhost:3000/api`, see [`web/README.md`](web/README.md) |
 | MySQL | `127.0.0.1:3307`, accounts in `sql/04_security.sql`, root password `Dev_Root_2026!` |
 | Demo log-in | `admin@example.com`, `host.hai@example.com`, `guest5@example.com`; password `Vinbnb@123` |
@@ -110,8 +111,11 @@ for f in 06_tests_part2 06_tests_schema; do
 done
 bash sql/06_tests_security.sh
 cd web && npm install && npm test
+npm run test:browser  # clicks through the website in Chrome or Edge
 npm run test:race     # 50 parallel bookings, repeated requests, late payments
 ```
+
+Expected: 20, 46, 55, 52 and 10 passed, then `All concurrency tests passed.` What each test checks is in [`docs/TESTING.md`](docs/TESTING.md).
  
 ### Event flow
  
@@ -128,6 +132,29 @@ npm run test:race     # 50 parallel bookings, repeated requests, late payments
  
 ---
  
+## Website
+
+The website is for guests, hosts and admins. It has no business rules of its own: every page calls the API, and MySQL decides.
+
+| Search | Hotel page |
+|---|---|
+| ![Search results with filters, sorting and the total price of each stay](docs/screenshots/search.png) | ![Hotel page with photos, score and the booking box](docs/screenshots/hotel.png) |
+| **Booking with the 15-minute hold** | **Dashboard** |
+| ![Booking page with the countdown and the payment button](docs/screenshots/booking.png) | ![Dashboard with revenue, occupancy and charts](docs/screenshots/dashboard.png) |
+| **Hotel management** | **Calendar** |
+| ![List of hotels with search, filters and sorting](docs/screenshots/hotels.png) | ![Calendar with free, waiting and booked nights](docs/screenshots/calendar.png) |
+
+| Who | What they can do |
+|---|---|
+| Everyone | Search by city, dates and guests, filter and sort, see rooms, prices, facilities and reviews, register |
+| Guest | Reserve and pay within 15 minutes, cancel, review a finished stay, see all own bookings |
+| Host | Add, edit and delete own hotels, room types and rooms, choose facilities, see the calendar and the bookings |
+| Admin | The same for all hotels, and also the dashboard with CSV export, users and roles, and the audit log |
+
+Hotel photos: [SmartHotel360](https://github.com/microsoft/SmartHotel360-Backend) (MIT). Icons: [Lucide](https://lucide.dev) (ISC). Fonts: Lexend and Manrope (OFL). The licences are next to the files in `web/public`.
+
+---
+
 ## Database design
  
 ### How the inventory model works
@@ -251,7 +278,7 @@ The lock on the `room_types` row makes B wait. When B continues, it reads the ni
 | Frontend | HTML, CSS, JavaScript, EJS, Chart.js |
 | Authentication | bcrypt, JWT in an HttpOnly cookie, role-based access |
 | Event pipeline | Debezium (MySQL connector), Apache Kafka |
-| Testing | SQL test scripts, Vitest, concurrency test |
+| Testing | SQL test scripts, Vitest, browser tests with Playwright, concurrency test |
 | Performance | `EXPLAIN ANALYZE`, seed-data generator, k6 or Node load script |
 | DevOps | Docker Compose, GitHub |
  
@@ -291,8 +318,8 @@ Everyone contributes to the report, slides and demo, and presents their own part
 | Guide | For | Content |
 |---|---|---|
 | [`docs/PERFORMANCE_SECURITY.md`](docs/PERFORMANCE_SECURITY.md) | Bao Thy | Slow queries found so far, how to measure, privilege matrix, open security points |
-| [`docs/UI.md`](docs/UI.md) | Quynh Trang | Pages to build, starter code, rules that save time |
-| [`docs/TESTING.md`](docs/TESTING.md) | everyone | What is tested, what is missing, evidence for the report |
+| [`docs/UI.md`](docs/UI.md) | Quynh Trang | How the pages were planned, starter code, rules that save time |
+| [`docs/TESTING.md`](docs/TESTING.md) | everyone | How to run all tests and what each of them checks |
 | [`web/README.md`](web/README.md) | everyone | API reference |
 
 Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` has been merged into `main`).
@@ -316,6 +343,7 @@ Work on `main` or branch from `main` for new changes (`feat/vinbnb-integration` 
 ├── docker/                # Debezium connector, Kafka topics
 ├── docs/erd/              # design document, ERD (HTML + PNG), build scripts
 ├── docs/diagrams/         # README diagrams (HTML source + PNG)
+├── docs/screenshots/      # pictures of the website
 ├── docs/                  # guides below, report, slides
 └── docker-compose.yml
 ```
